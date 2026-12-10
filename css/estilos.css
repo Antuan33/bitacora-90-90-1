@@ -213,3 +213,28 @@ h1, h2, h3 { margin: 0; }
 @media (max-width: 600px) { .cabecera { flex-wrap: wrap; gap: .5rem; } .selector select { max-width: 170px; } }
 .btn-mini-borrar { align-self: flex-end; padding: .25rem .6rem; font-size: .8rem; color: var(--rojo); border-color: transparent; background: transparent; }
 .btn-mini-borrar:hover { background: var(--rojo-fondo); }
+
+/* Calendario general */
+.nav-mes { display: flex; align-items: center; gap: .25rem; }
+.nav-mes .btn { padding: .45rem .8rem; }
+.gen-mes { min-width: 160px; text-align: center; text-transform: capitalize; font-size: 1.05rem; }
+.gen-proyectos { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 1rem; font-size: .85rem; color: var(--suave); }
+.gen-chip { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 99px; padding: .2rem .7rem .2rem .25rem; color: var(--texto); }
+.gen-chip b { display: inline-block; min-width: 1.6rem; text-align: center; background: #eceef1; border-radius: 99px; padding: .05rem .35rem; font-size: .75rem; }
+.gen-dia { min-height: 92px; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; padding: .4rem; display: flex; flex-direction: column; gap: .3rem; }
+.gen-dia.es-hoy { border: 2px solid var(--hoy); }
+.gen-num { font-weight: 700; font-size: .85rem; color: var(--suave); }
+.es-hoy .gen-num { color: var(--hoy); }
+.gen-puntos { display: flex; flex-wrap: wrap; gap: .25rem; }
+.gen-punto { width: 28px; height: 28px; border-radius: 50%; border: 0; font: inherit; font-size: .62rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: #fff; padding: 0; }
+.gen-punto:hover { transform: scale(1.12); }
+.gen-punto.cumplido { background: var(--verde); }
+.gen-punto.incumplido { background: var(--rojo); }
+.gen-punto.hoy { background: var(--hoy-fondo); color: var(--hoy); box-shadow: inset 0 0 0 2px var(--hoy); }
+.gen-punto.futuro { background: var(--futuro); color: #9aa1a9; box-shadow: inset 0 0 0 1px var(--borde); }
+@media (max-width: 600px) {
+  .gen-dia { min-height: 64px; padding: .25rem; }
+  .gen-punto { width: 16px; height: 16px; font-size: 0; }
+  .gen-mes { min-width: 110px; }
+}
+@media (max-width: 860px) { body[data-vista="general"] .principal, body[data-vista="proyectos"] .principal { order: -1; } }

@@ -31,6 +31,7 @@
         <span class="sr">Proyecto</span>
         <select id="sel-proyecto" title="Cambiar de proyecto"></select>
       </label>
+      <a class="btn btn-fantasma" href="#/general">🗓 General</a>
       <a class="btn btn-fantasma" href="#/proyectos">📁 Proyectos</a>
       <button id="btn-ajustes" class="btn btn-fantasma">⚙️ Ajustes</button>
     </div>
@@ -124,6 +125,30 @@
           <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
         </div>
         <div id="calendario" class="calendario"></div>
+      </section>
+
+      <section id="vista-general" hidden>
+        <div class="vista-cab">
+          <h2>Calendario general</h2>
+          <div class="nav-mes">
+            <button id="gen-anterior" class="btn btn-fantasma" type="button" title="Mes anterior">‹</button>
+            <strong id="gen-mes" class="gen-mes"></strong>
+            <button id="gen-siguiente" class="btn btn-fantasma" type="button" title="Mes siguiente">›</button>
+            <button id="gen-hoy" class="btn btn-fantasma" type="button">Hoy</button>
+          </div>
+        </div>
+        <div class="leyenda">
+          <span><i class="punto cumplido"></i>Cumplido</span>
+          <span><i class="punto incumplido"></i>No cumplido</span>
+          <span><i class="punto hoy"></i>Hoy (en curso)</span>
+          <span><i class="punto futuro"></i>Por venir</span>
+        </div>
+        <div id="gen-proyectos" class="gen-proyectos"></div>
+        <div class="semana-cab">
+          <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+        </div>
+        <div id="gen-calendario" class="calendario gen-calendario"></div>
+        <p class="ayuda">Cada punto es un proyecto ese día. Toca un punto para abrir su bitácora.</p>
       </section>
 
       <section id="vista-proyectos" hidden>

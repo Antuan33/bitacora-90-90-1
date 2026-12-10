@@ -137,9 +137,11 @@ function rutear() {
   const m = h.match(/^#\/dia\/(\d{4}-\d{2}-\d{2})$/);
   if (!proyectos.length || h === '#/nuevo') vista = 'nuevo';
   else if (h === '#/proyectos') vista = 'proyectos';
+  else if (h === '#/general') vista = 'general';
   else if (m && enProyecto(m[1])) vista = 'dia';
   else vista = 'calendario';
 
+  document.body.dataset.vista = vista;
   const nuevo = vista === 'nuevo';
   $('pantalla-inicio').hidden = !nuevo;
   $('pantalla-app').hidden = nuevo;
@@ -156,11 +158,93 @@ function rutear() {
   $('vista-calendario').hidden = vista !== 'calendario';
   $('vista-dia').hidden = vista !== 'dia';
   $('vista-proyectos').hidden = vista !== 'proyectos';
+  $('vista-general').hidden = vista !== 'general';
   fechaAbierta = vista === 'dia' ? m[1] : null;
   if (vista === 'dia') { pintarBitacora(); window.scrollTo({ top: 0 }); }
   if (vista === 'calendario') { firmaCalendario = ''; pintarCalendario(); }
   if (vista === 'proyectos') { firmaProyectos = ''; pintarProyectos(); }
+  if (vista === 'general') { firmaGeneral = ''; pintarGeneral(); }
   pintarResumen();
+}
+
+// ---------- Calendario general (todos los proyectos, solo visual) ----------
+
+let firmaGeneral = '';
+let mesGeneral = null; // 'AAAA-MM'
+
+const siglas = (nombre) => {
+  const pal = nombre.trim().split(/\s+/).filter((w) => w.length > 2 || /^\d/.test(w));
+  const base = pal.length ? pal : nombre.trim().split(/\s+/);
+  return (base.length > 1 ? base[0][0] + base[1][0] : base[0].slice(0, 2)).toUpperCase();
+};
+
+function moverMes(n) {
+  const [a, m] = mesGeneral.split('-').map(Number);
+  const d = new Date(a, m - 1 + n, 1, 12);
+  mesGeneral = claveFecha(d).slice(0, 7);
+  firmaGeneral = '';
+  pintarGeneral();
+}
+
+function pintarGeneral() {
+  const hoy = claveFecha();
+  if (!mesGeneral) mesGeneral = hoy.slice(0, 7);
+  const primero = `${mesGeneral}-01`;
+  const diasMes = new Date(Number(mesGeneral.slice(0, 4)), Number(mesGeneral.slice(5, 7)), 0).getDate();
+  const celdas = [];
+  for (let i = 0; i < diasMes; i++) {
+    const f = sumarDias(primero, i);
+    const puntos = proyectos
+      .filter((p) => enProyecto(f, p) && !(p.cerrado && f > p.cerrado))
+      .map((p) => [p, estadoDia(f, hoy, p)]);
+    celdas.push([f, puntos]);
+  }
+  const firma = hoy + mesGeneral + JSON.stringify(celdas.map(([f, ps]) => [f, ps.map(([p, e]) => p.id + p.nombre + e)]));
+  if (firma === firmaGeneral) return;
+  firmaGeneral = firma;
+
+  $('gen-mes').textContent = nombreMes(primero);
+  // Proyectos que aparecen este mes, con sus siglas
+  const enMes = proyectos.filter((p) => celdas.some(([, ps]) => ps.some(([x]) => x.id === p.id)));
+  const lista = $('gen-proyectos');
+  lista.replaceChildren(...enMes.map((p) => {
+    const c = document.createElement('span');
+    c.className = 'gen-chip';
+    const sg = document.createElement('b');
+    sg.textContent = siglas(p.nombre);
+    c.append(sg, ` ${p.nombre}${terminado(p, hoy) ? ' (terminado)' : ''}`);
+    return c;
+  }));
+  if (!enMes.length) lista.textContent = 'Ningún proyecto tiene días en este mes.';
+
+  const cal = $('gen-calendario');
+  cal.replaceChildren();
+  for (let i = 0; i < diaSemanaLunes(primero); i++) {
+    const v = document.createElement('div');
+    v.className = 'celda-vacia';
+    cal.appendChild(v);
+  }
+  const nombresEstado = { cumplido: 'Cumplido', incumplido: 'No cumplido', hoy: 'Hoy, en curso', futuro: 'Por venir' };
+  for (const [f, puntos] of celdas) {
+    const celda = document.createElement('div');
+    celda.className = 'gen-dia' + (f === hoy ? ' es-hoy' : '');
+    const num = document.createElement('span');
+    num.className = 'gen-num';
+    num.textContent = Number(f.slice(8));
+    const cont = document.createElement('div');
+    cont.className = 'gen-puntos';
+    for (const [p, est] of puntos) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `gen-punto ${est}`;
+      b.textContent = siglas(p.nombre);
+      b.title = `${p.nombre} · Día ${numeroDia(f, p)} de ${DURACION_PROYECTO} · ${nombresEstado[est]}`;
+      b.onclick = async () => { await seleccionarProyecto(p.id); location.hash = `#/dia/${f}`; };
+      cont.appendChild(b);
+    }
+    celda.append(num, cont);
+    cal.appendChild(celda);
+  }
 }
 
 // ---------- Lista de proyectos ----------
@@ -553,6 +637,7 @@ function tic() {
   if (vista === 'dia') pintarTiempoBitacora();
   else if (vista === 'calendario') pintarCalendario();
   else if (vista === 'proyectos') pintarProyectos();
+  else if (vista === 'general') pintarGeneral();
 }
 
 // ---------- Ajustes y copias ----------
@@ -716,6 +801,9 @@ async function arrancar() {
   window.addEventListener('hashchange', async () => { await guardarBitacora(); rutear(); });
   conectarPomodoro();
   conectarAjustes();
+  $('gen-anterior').onclick = () => moverMes(-1);
+  $('gen-siguiente').onclick = () => moverMes(1);
+  $('gen-hoy').onclick = () => { mesGeneral = null; firmaGeneral = ''; pintarGeneral(); };
   $('sel-proyecto').onchange = async (ev) => {
     await guardarBitacora();
     await seleccionarProyecto(ev.target.value);

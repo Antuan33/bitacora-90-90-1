@@ -11,6 +11,7 @@ Bitácora calendarizada para cumplir **un objetivo** en **90 días**, dedicando 
 - **Modo prueba:** agrega `?prueba=1` a la dirección para que 1 minuto dure 1 segundo. Usa datos separados de la bitácora real , trae botones para simular el paso de los días y permite llenar la bitácora de cualquier día.
 - **Marcadores de pomodoros:** bajo el reloj se ve en qué pomodoro vas (1, 2 o 3) y los extra después del signo +.
 - **Varios proyectos:** se pueden llevar varios proyectos a la vez, cada uno con su calendario de 90 días, su bitácora y su meta de 90 minutos. Se eligen por nombre en la cabecera; la pantalla *Proyectos* separa los activos de los terminados. El Pomodoro registra el tiempo en el proyecto elegido al iniciar el bloque. Un proyecto se puede marcar como terminado antes de tiempo (sus bitácoras quedan para consulta) o eliminarse con todas sus bitácoras.
+- **Calendario general:** vista mensual que junta todos los proyectos; cada día muestra un punto por proyecto (verde cumplido, rojo no cumplido) con sus siglas. Tocar un punto abre la bitácora de ese proyecto y día.
 - **Copia de seguridad:** en Ajustes se puede descargar e importar una copia en JSON.
 
 ## Estructura
