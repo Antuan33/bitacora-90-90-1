@@ -216,7 +216,7 @@ function pintarBitacora() {
   const f = fechaAbierta;
   const hoy = claveFecha();
   const dia = obtenerDia(f);
-  const editable = f === hoy;
+  const editable = f === hoy || MODO_PRUEBA; // en modo prueba se puede llenar cualquier día
   const n = numeroDia(f);
 
   $('bit-proyecto').textContent = proyecto.nombre;
@@ -233,7 +233,10 @@ function pintarBitacora() {
   $('bitacora').classList.toggle('solo-lectura', !editable);
 
   const msg = $('bit-mensaje');
-  if (f > hoy) {
+  if (MODO_PRUEBA && f !== hoy) {
+    msg.hidden = false;
+    msg.textContent = 'Modo prueba: puedes llenar este día aunque no sea hoy. En la bitácora real solo se llena el día en curso.';
+  } else if (f > hoy) {
     msg.hidden = false;
     msg.textContent = 'Este día aún no llega. Podrás llenar su bitácora cuando sea ese día.';
   } else if (f < hoy) {
@@ -266,7 +269,7 @@ function pintarTiempoBitacora() {
 }
 
 function alEscribir() {
-  if (!fechaAbierta || fechaAbierta !== claveFecha()) return;
+  if (!fechaAbierta || (fechaAbierta !== claveFecha() && !MODO_PRUEBA)) return;
   $('bit-guardado').textContent = 'Guardando…';
   clearTimeout(temporizadorGuardado);
   temporizadorGuardado = setTimeout(guardarBitacora, 500);
@@ -274,7 +277,7 @@ function alEscribir() {
 
 async function guardarBitacora() {
   clearTimeout(temporizadorGuardado);
-  if (!fechaAbierta || fechaAbierta !== claveFecha()) return;
+  if (!fechaAbierta || (fechaAbierta !== claveFecha() && !MODO_PRUEBA)) return;
   const dia = obtenerDia(fechaAbierta);
   dia.entrada = Object.fromEntries(CAMPOS.map((c) => [c, $(`bit-${c}`).value]));
   await guardarDia(fechaAbierta, dia);

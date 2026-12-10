@@ -8,7 +8,7 @@ Bitácora calendarizada para cumplir **un objetivo** en **90 días**, dedicando 
 - **Calendario:** 90 tarjetas. Verde = el día llegó a 90 minutos de Pomodoro. Rojo = el día cerró a medianoche sin llegar. El día de hoy se ve en azul mientras está en curso y pasa a verde en cuanto llega a 90 minutos.
 - **Bitácora del día:** al entrar a un día se abre la bitácora con los campos de la plantilla (Proyecto, Tema, Ejecutor, Fecha, Día N de 90, Lo que aprendí, Necesito mejorar, Acciones para mejorar, Notas). Se llena durante el día y se guarda sola; los días pasados quedan de solo lectura.
 - **Pomodoro:** bloques de 30 min de trabajo, 5 min de descanso y 15 min de descanso largo cada 3 bloques. 3 bloques = 90 minutos. Puedes seguir con más bloques: los minutos extra suman al total de horas del proyecto. Si un bloque cruza la medianoche, cada minuto se cuenta en el día que corresponde.
-- **Modo prueba:** agrega `?prueba=1` a la dirección para que 1 minuto dure 1 segundo. Usa datos separados de la bitácora real y trae botones para simular el paso de los días.
+- **Modo prueba:** agrega `?prueba=1` a la dirección para que 1 minuto dure 1 segundo. Usa datos separados de la bitácora real , trae botones para simular el paso de los días y permite llenar la bitácora de cualquier día.
 - **Marcadores de pomodoros:** bajo el reloj se ve en qué pomodoro vas (1, 2 o 3) y los extra después del signo +.
 - **Copia de seguridad:** en Ajustes se puede descargar e importar una copia en JSON.
 
