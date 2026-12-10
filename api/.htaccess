@@ -1,0 +1,5 @@
+# Nadie puede descargar la configuración ni archivos internos
+<FilesMatch "^(config.*\.php|.*\.sqlite|bd\.php)$">
+  Require all denied
+</FilesMatch>
+Options -Indexes

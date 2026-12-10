@@ -27,10 +27,19 @@ js/almacenamiento.js  capa de datos (hoy: localStorage)
 
 Es HTML, CSS y JavaScript puro, sin compilación: sirve igual en GitHub Pages que en cualquier hosting.
 
-## Fase 2: Hostinger (pendiente)
+## Servidor (Hostinger: PHP + MySQL)
 
-Toda la app habla con los datos solo a través de `js/almacenamiento.js`. Para migrar a PHP + MySQL en Hostinger bastará con:
+La misma app funciona de dos formas, sin configurar nada:
 
-1. Crear una API en PHP (`api.php`) con login por contraseña y tablas `proyectos` y `dias` (con `proyecto_id`).
-2. Escribir un `AlmacenServidor` con la misma interfaz que `AlmacenLocal` (que use `fetch` a la API) y devolverlo en `crearAlmacen()`.
-3. Importar la copia JSON descargada desde la versión de GitHub para no perder lo registrado.
+- **Sin servidor** (GitHub Pages): los datos se guardan en el navegador.
+- **Con servidor** (Hostinger): si junto a la app existe la carpeta `api/` con PHP, los datos se guardan en MySQL y se entra con contraseña.
+
+El modo prueba (`?prueba=1`) siempre usa el navegador, para no tocar los datos reales.
+
+```
+api/index.php            API (sesión con contraseña, proyectos, días, importar/exportar)
+api/bd.php               conexión y creación automática de tablas
+api/config.ejemplo.php   modelo del archivo de configuración
+```
+
+La configuración (`bitacora-config.php`) vive fuera de la carpeta de la app y nunca se sube a GitHub. Pasos de instalación: [INSTALAR-HOSTINGER.md](INSTALAR-HOSTINGER.md).

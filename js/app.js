@@ -1,4 +1,4 @@
-import { crearAlmacen, nuevoId } from './almacenamiento.js';
+import { crearAlmacen, nuevoId, ErrorSesion } from './almacenamiento.js';
 import { Pomodoro, CONFIG_POMODORO, NOMBRES_FASE } from './pomodoro.js';
 import {
   DURACION_PROYECTO, META_SEGUNDOS, reloj, claveFecha, sumarDias, diferenciaDias, siguienteMedianoche,
@@ -8,7 +8,7 @@ import {
 const $ = (id) => document.getElementById(id);
 const MODO_PRUEBA = new URLSearchParams(location.search).has('prueba');
 const ESCALA = MODO_PRUEBA ? 60 : 1;
-const almacen = crearAlmacen({ prueba: MODO_PRUEBA });
+let almacen = null;
 
 let proyectos = [];   // todos los proyectos
 let proyecto = null;  // proyecto seleccionado
@@ -461,6 +461,7 @@ function alEscribir() {
 
 async function guardarBitacora() {
   clearTimeout(temporizadorGuardado);
+  temporizadorGuardado = null;
   if (!puedeEditar()) return;
   const dia = obtenerDia(fechaAbierta);
   dia.entrada = Object.fromEntries(CAMPOS.map((c) => [c, $(`bit-${c}`).value]));
@@ -659,6 +660,7 @@ async function importarArchivo(ev) {
     const datos = JSON.parse(await archivo.text());
     if (proyectos.length && !confirm('Esto reemplazará todos los proyectos actuales por los de la copia. ¿Continuar?')) return;
     await almacen.importar(datos);
+    history.replaceState(null, '', location.pathname + location.search);
     location.reload();
   } catch (err) {
     alert(`No se pudo importar: ${err.message}`);
@@ -745,6 +747,19 @@ function conectarAjustes() {
   $('btn-borrar-proyecto').onclick = async () => {
     if (await eliminarProyecto(proyecto)) dlg.close();
   };
+  if (almacen.servidor) {
+    $('ajustes-servidor').hidden = false;
+    $('ayuda-copia').textContent = 'Tus datos están guardados en tu servidor. Igual conviene descargar una copia de vez en cuando.';
+    $('btn-salir').onclick = async () => { await almacen.salir(); location.hash = ''; location.reload(); };
+    $('btn-cambiar-clave').onclick = async () => {
+      const msg = $('clave-mensaje');
+      try {
+        await almacen.cambiarClave($('clave-actual').value, $('clave-nueva').value);
+        msg.textContent = 'Contraseña cambiada.';
+        $('clave-actual').value = ''; $('clave-nueva').value = '';
+      } catch (e) { msg.textContent = e.message; }
+    };
+  }
   $('btn-borrar').onclick = async () => {
     if (!confirm('Se borrarán TODOS los proyectos y sus bitácoras de este navegador. Te recomendamos descargar una copia antes. ¿Borrar todo?')) return;
     await almacen.borrarTodo();
@@ -779,10 +794,66 @@ function pintarSimulador() {
   $('prueba-hoy').hidden = reloj.desfase === 0;
 }
 
+function mostrarError(texto) {
+  const a = $('aviso-error');
+  a.textContent = texto;
+  a.hidden = false;
+  clearTimeout(mostrarError.t);
+  mostrarError.t = setTimeout(() => { a.hidden = true; }, 8000);
+}
+
+// Pide la contraseña (o la crea la primera vez). Resuelve cuando hay sesión.
+function pedirAcceso(estado) {
+  return new Promise((resolver) => {
+    const crear = !estado.tieneClave;
+    $('pantalla-acceso').hidden = false;
+    $('acceso-titulo').textContent = crear ? 'Crea tu contraseña' : 'Entrar a la bitácora';
+    $('acceso-ayuda').textContent = crear
+      ? 'Es la primera vez que abres la bitácora en tu servidor. Elige una contraseña de al menos 8 caracteres; la usarás para entrar desde cualquier dispositivo.'
+      : 'Escribe tu contraseña para ver tus proyectos.';
+    $('acceso-repetir').hidden = !crear;
+    const form = $('form-acceso');
+    form.clave.autocomplete = crear ? 'new-password' : 'current-password';
+    form.clave.focus();
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const err = $('acceso-error');
+      err.hidden = true;
+      try {
+        if (crear) {
+          if (form.clave.value !== form.repetir.value) throw new Error('Las contraseñas no coinciden.');
+          await almacen.crearClave(form.clave.value);
+        } else {
+          await almacen.entrar(form.clave.value);
+        }
+        form.reset();
+        $('pantalla-acceso').hidden = true;
+        resolver();
+      } catch (e) {
+        err.textContent = e.message;
+        err.hidden = false;
+      }
+    };
+  });
+}
+
 async function arrancar() {
   if (MODO_PRUEBA) {
     $('aviso-prueba').hidden = false;
     conectarSimulador();
+  }
+  almacen = await crearAlmacen({ prueba: MODO_PRUEBA });
+  if (almacen.servidor) {
+    if (almacen.errorInicial) {
+      $('aviso-error').textContent = almacen.errorInicial; // queda visible: hay que corregir la configuración
+      $('aviso-error').hidden = false;
+      return;
+    }
+    almacen.alError = mostrarError;
+    window.addEventListener('unhandledrejection', (ev) => {
+      if (ev.reason instanceof ErrorSesion) location.reload();
+    });
+    if (!almacen.estadoInicial.conectado) await pedirAcceso(almacen.estadoInicial);
   }
   hoyAnterior = claveFecha();
   proyectos = await almacen.obtenerProyectos();

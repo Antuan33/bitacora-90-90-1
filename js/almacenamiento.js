@@ -86,17 +86,7 @@ export class AlmacenLocal {
     return { version: 2, exportado: new Date().toISOString(), proyectos, dias };
   }
   async importar(datos) {
-    let proyectos, dias;
-    if (datos && datos.version === 2 && Array.isArray(datos.proyectos)) {
-      proyectos = datos.proyectos;
-      dias = datos.dias || {};
-    } else if (datos && datos.proyecto && typeof datos.dias === 'object') {
-      const id = datos.proyecto.id || nuevoId();
-      proyectos = [{ ...datos.proyecto, id }];
-      dias = { [id]: datos.dias };
-    } else {
-      throw new Error('El archivo no es una copia válida de la bitácora.');
-    }
+    const { proyectos, dias } = normalizarCopia(datos);
     await this.borrarTodo();
     this._escribir('proyectos', proyectos);
     for (const p of proyectos) this._escribir(`dias:${p.id}`, dias[p.id] || {});
@@ -108,8 +98,108 @@ export class AlmacenLocal {
   }
 }
 
-// Punto único donde se elige el almacén. Para la fase de Hostinger bastará con
-// devolver aquí un "AlmacenServidor" que implemente la misma interfaz.
-export function crearAlmacen({ prueba = false } = {}) {
+// Convierte una copia (versión 1 o 2) al formato de la versión 2.
+export function normalizarCopia(datos) {
+  if (datos && datos.version === 2 && Array.isArray(datos.proyectos)) {
+    return { version: 2, proyectos: datos.proyectos, dias: datos.dias || {} };
+  }
+  if (datos && datos.proyecto && typeof datos.dias === 'object') {
+    const id = datos.proyecto.id || nuevoId();
+    return { version: 2, proyectos: [{ ...datos.proyecto, id }], dias: { [id]: datos.dias } };
+  }
+  throw new Error('El archivo no es una copia válida de la bitácora.');
+}
+
+// ---------- Servidor (Hostinger: PHP + MySQL) ----------
+
+export class ErrorSesion extends Error {}
+
+export class AlmacenServidor {
+  constructor(base = 'api/') {
+    this.base = base;
+    this.servidor = true;
+    this._todos = null;
+    this.alError = null; // la app puede mostrar un aviso
+  }
+  async _pedir(accion, { datos, query = '' } = {}) {
+    const opciones = { credentials: 'same-origin', headers: { 'X-Bitacora': '1' } };
+    if (datos !== undefined) {
+      opciones.method = 'POST';
+      opciones.headers['Content-Type'] = 'application/json';
+      opciones.body = JSON.stringify(datos);
+    }
+    let r;
+    try {
+      r = await fetch(`${this.base}?accion=${accion}${query}`, opciones);
+    } catch {
+      const e = new Error('Sin conexión con el servidor. Lo último no se guardó; revisa tu internet.');
+      this.alError?.(e.message);
+      throw e;
+    }
+    const json = await r.json().catch(() => ({}));
+    if (r.status === 401) throw new ErrorSesion(json.error || 'Debes iniciar sesión.');
+    if (!r.ok) {
+      const e = new Error(json.error || `Error del servidor (${r.status}).`);
+      this.alError?.(e.message);
+      throw e;
+    }
+    return json;
+  }
+
+  // Acceso
+  estado() { return this._pedir('estado'); }
+  crearClave(clave) { return this._pedir('crearClave', { datos: { clave } }); }
+  entrar(clave) { return this._pedir('entrar', { datos: { clave } }); }
+  salir() { return this._pedir('salir', { datos: {} }); }
+  cambiarClave(actual, nueva) { return this._pedir('cambiarClave', { datos: { actual, nueva } }); }
+
+  // Datos (misma interfaz que AlmacenLocal)
+  async obtenerProyectos() { return this._pedir('proyectos'); }
+  async guardarProyectos(lista) { await this._pedir('proyectos', { datos: { proyectos: lista } }); }
+  async obtenerProyectoActivo() { return this._pedir('activo'); }
+  async guardarProyectoActivo(id) { await this._pedir('activo', { datos: { id } }); }
+  async obtenerDias(id) {
+    this._todos ||= this._pedir('todosLosDias');
+    return (await this._todos)[id] || {};
+  }
+  async guardarDia(id, fecha, dia) { await this._pedir('dias', { datos: { fecha, dia }, query: `&proyecto=${encodeURIComponent(id)}` }); }
+  async borrarProyecto(id) { await this._pedir('borrarProyecto', { datos: { id } }); }
+  async obtenerTemporizador() { return this._pedir('temporizador'); }
+  async guardarTemporizador(estado) { await this._pedir('temporizador', { datos: { estado } }); }
+  async exportar() {
+    const [proyectos, dias] = await Promise.all([this._pedir('proyectos'), this._pedir('todosLosDias')]);
+    return { version: 2, exportado: new Date().toISOString(), proyectos, dias };
+  }
+  async importar(datos) { await this._pedir('importar', { datos: normalizarCopia(datos) }); }
+  async borrarTodo() { await this._pedir('borrarTodo', { datos: {} }); }
+}
+
+// Punto único donde se elige el almacén:
+// - modo prueba: siempre en este navegador (no toca los datos reales);
+// - si junto a la app existe la API en PHP (Hostinger): en el servidor;
+// - si no (GitHub Pages): en este navegador.
+export async function crearAlmacen({ prueba = false } = {}) {
+  if (!prueba) {
+    try {
+      const control = new AbortController();
+      const t = setTimeout(() => control.abort(), 5000);
+      const r = await fetch('api/?accion=estado', { credentials: 'same-origin', signal: control.signal });
+      clearTimeout(t);
+      const tipo = r.headers.get('content-type') || '';
+      if (tipo.includes('application/json')) {
+        const estado = await r.json();
+        if (estado && estado.servidor) {
+          const a = new AlmacenServidor();
+          a.estadoInicial = estado;
+          return a;
+        }
+        if (estado && estado.error) {
+          const a = new AlmacenServidor();
+          a.errorInicial = estado.error;
+          return a;
+        }
+      }
+    } catch { /* sin servidor: se usa el navegador */ }
+  }
   return new AlmacenLocal(prueba ? 'b90901-prueba:' : 'b90901:');
 }

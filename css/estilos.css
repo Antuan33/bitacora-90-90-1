@@ -238,3 +238,7 @@ h1, h2, h3 { margin: 0; }
   .gen-mes { min-width: 110px; }
 }
 @media (max-width: 860px) { body[data-vista="general"] .principal, body[data-vista="proyectos"] .principal { order: -1; } }
+
+/* Servidor */
+.aviso-error { background: var(--rojo-fondo); color: #8a1c1c; text-align: center; padding: .5rem; font-size: .9rem; }
+.error { color: var(--rojo); margin: 0; font-size: .9rem; }

@@ -18,6 +18,8 @@
     <a href="./">Salir del modo prueba</a>
   </div>
 
+  <div id="aviso-error" class="aviso-error" hidden></div>
+
   <header class="cabecera">
     <div class="marca">
       <span class="logo" aria-hidden="true">🍅</span>
@@ -36,6 +38,22 @@
       <button id="btn-ajustes" class="btn btn-fantasma">⚙️ Ajustes</button>
     </div>
   </header>
+
+  <!-- Acceso con contraseña (solo en el servidor) -->
+  <section id="pantalla-acceso" class="pantalla-inicio" hidden>
+    <form id="form-acceso" class="tarjeta formulario">
+      <h2 id="acceso-titulo">Entrar a la bitácora</h2>
+      <p id="acceso-ayuda" class="ayuda"></p>
+      <label>Contraseña
+        <input name="clave" type="password" required autocomplete="current-password">
+      </label>
+      <label id="acceso-repetir" hidden>Repite la contraseña
+        <input name="repetir" type="password" autocomplete="new-password">
+      </label>
+      <p id="acceso-error" class="error" hidden></p>
+      <button class="btn btn-primario" type="submit">Entrar</button>
+    </form>
+  </section>
 
   <!-- Pantalla para aperturar el proyecto -->
   <section id="pantalla-inicio" class="pantalla-inicio" hidden>
@@ -220,10 +238,21 @@
       </div>
       <hr>
       <h3>Copia de seguridad (todos los proyectos)</h3>
-      <p class="ayuda">Por ahora los datos viven solo en este navegador. Descarga una copia de vez en cuando.</p>
+      <p id="ayuda-copia" class="ayuda">Por ahora los datos viven solo en este navegador. Descarga una copia de vez en cuando.</p>
       <div class="fila-botones">
         <button type="button" id="btn-exportar" class="btn">⬇ Descargar copia</button>
         <label class="btn">⬆ Importar copia<input id="importar-ajustes" type="file" accept="application/json,.json" hidden></label>
+      </div>
+      <div id="ajustes-servidor" hidden>
+        <hr>
+        <h3>Acceso</h3>
+        <label>Contraseña actual <input id="clave-actual" type="password" autocomplete="current-password"></label>
+        <label>Nueva contraseña (mínimo 8 caracteres) <input id="clave-nueva" type="password" autocomplete="new-password"></label>
+        <p id="clave-mensaje" class="ayuda"></p>
+        <div class="fila-botones">
+          <button type="button" id="btn-cambiar-clave" class="btn">Cambiar contraseña</button>
+          <button type="button" id="btn-salir" class="btn btn-fantasma">Cerrar sesión</button>
+        </div>
       </div>
       <hr>
       <h3>Zona de cuidado</h3>
