@@ -1,3 +1,5 @@
+import { reloj } from './fechas.js';
+
 // Temporizador Pomodoro: bloques de 30 min de trabajo, 5 min de descanso y
 // un descanso largo de 15 min cada 3 bloques. El tiempo se calcula con marcas
 // de reloj (no con contadores), así sigue siendo exacto aunque la pestaña
@@ -38,20 +40,20 @@ export class Pomodoro {
 
   _seg(minutos) { return (minutos * 60) / this.escala; }
 
-  transcurrido(ahora = Date.now()) {
+  transcurrido(ahora = reloj.ahora()) {
     return this.e.acumulado + (this.corriendo ? (ahora - this.e.inicioSegmento) / 1000 : 0);
   }
-  restante(ahora = Date.now()) {
+  restante(ahora = reloj.ahora()) {
     if (this.e.fase === 'inactivo') return this._seg(CONFIG_POMODORO.trabajoMin);
     return Math.max(0, this.e.duracion - this.transcurrido(ahora));
   }
-  progreso(ahora = Date.now()) {
+  progreso(ahora = reloj.ahora()) {
     if (this.e.fase === 'inactivo' || !this.e.duracion) return 0;
     return Math.min(1, this.transcurrido(ahora) / this.e.duracion);
   }
 
   // Tramo de trabajo en curso que aún no se ha guardado (para mostrarlo en vivo).
-  tramoEnVivo(ahora = Date.now()) {
+  tramoEnVivo(ahora = reloj.ahora()) {
     if (!this.enTrabajo || !this.corriendo) return null;
     return { inicio: this.e.inicioSegmento, fin: Math.min(ahora, this._finFase()) };
   }
@@ -76,7 +78,7 @@ export class Pomodoro {
   }
 
   // fechaHoy: clave del día; el conteo para el descanso largo se reinicia cada día.
-  iniciarTrabajo(ahora = Date.now(), fechaHoy = null) {
+  iniciarTrabajo(ahora = reloj.ahora(), fechaHoy = null) {
     if (this.enTrabajo) return;
     if (fechaHoy && this.e.fechaCiclo !== fechaHoy) {
       this.e.bloquesCiclo = 0;
@@ -87,7 +89,7 @@ export class Pomodoro {
     this._cambio();
   }
 
-  pausar(ahora = Date.now()) {
+  pausar(ahora = reloj.ahora()) {
     if (!this.corriendo) return;
     this._acreditarTramo(ahora);
     this.e.acumulado += (ahora - this.e.inicioSegmento) / 1000;
@@ -95,14 +97,14 @@ export class Pomodoro {
     this._cambio();
   }
 
-  reanudar(ahora = Date.now()) {
+  reanudar(ahora = reloj.ahora()) {
     if (this.corriendo || this.e.fase === 'inactivo') return;
     this.e.inicioSegmento = ahora;
     this._cambio();
   }
 
   // Termina el bloque antes de tiempo: los minutos trabajados sí cuentan.
-  detener(ahora = Date.now()) {
+  detener(ahora = reloj.ahora()) {
     if (this.e.fase === 'inactivo') return;
     if (this.enTrabajo) this._acreditarTramo(ahora);
     this.e.fase = 'inactivo';
@@ -113,14 +115,14 @@ export class Pomodoro {
     this._cambio();
   }
 
-  saltarDescanso(ahora = Date.now()) {
+  saltarDescanso(ahora = reloj.ahora()) {
     if (!this.enDescanso) return;
     if (this.e.fase === 'descanso_largo') this.e.bloquesCiclo = 0;
     this.detener(ahora);
   }
 
   // Revisa si la fase actual terminó (también si terminó con la página cerrada).
-  actualizar(ahora = Date.now()) {
+  actualizar(ahora = reloj.ahora()) {
     let huboCambio = false;
     while (this.corriendo && this._finFase() <= ahora) {
       const fin = this._finFase();

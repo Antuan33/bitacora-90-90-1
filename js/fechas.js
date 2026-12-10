@@ -8,9 +8,15 @@ const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'ju
   'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
+// Reloj de la app. En modo prueba se puede adelantar para simular otros días.
+export const reloj = {
+  desfase: 0,
+  ahora() { return Date.now() + this.desfase; },
+};
+
 const dos = (n) => String(n).padStart(2, '0');
 
-export function claveFecha(d = new Date()) {
+export function claveFecha(d = new Date(reloj.ahora())) {
   return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 }
 

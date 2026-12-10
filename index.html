@@ -9,7 +9,12 @@
 </head>
 <body>
   <div id="aviso-prueba" class="aviso-prueba" hidden>
-    MODO PRUEBA: 1 minuto dura 1 segundo y los datos se guardan aparte de tu bitácora real.
+    <span>MODO PRUEBA: 1 minuto dura 1 segundo y los datos se guardan aparte de tu bitácora real.</span>
+    <span class="simulador">Fecha simulada: <strong id="prueba-fecha"></strong>
+      <button id="prueba-anterior" class="btn btn-mini" type="button">‹ Día anterior</button>
+      <button id="prueba-siguiente" class="btn btn-mini" type="button">Pasar al día siguiente ›</button>
+      <button id="prueba-hoy" class="btn btn-mini" type="button">Volver a hoy</button>
+    </span>
     <a href="./">Salir del modo prueba</a>
   </div>
 
@@ -58,7 +63,11 @@
             <circle class="pista" cx="60" cy="60" r="52"></circle>
             <circle id="pom-arco" class="arco" cx="60" cy="60" r="52"></circle>
           </svg>
-          <div class="pom-reloj"><span id="pom-reloj">30:00</span><small id="pom-ciclo">Bloque 1 de 3</small></div>
+          <div class="pom-reloj"><span id="pom-reloj">30:00</span><small id="pom-ciclo">Pomodoro 1 de 3</small></div>
+        </div>
+        <div class="pom-ciclos" aria-live="polite">
+          <div id="pom-marcas" class="pom-marcas"></div>
+          <p id="pom-ciclo-texto" class="pom-ciclo-texto"></p>
         </div>
         <p id="pom-aviso" class="pom-aviso" hidden></p>
         <div class="pom-botones">

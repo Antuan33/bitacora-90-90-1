@@ -1,7 +1,7 @@
 import { crearAlmacen } from './almacenamiento.js';
 import { Pomodoro, CONFIG_POMODORO, NOMBRES_FASE } from './pomodoro.js';
 import {
-  DURACION_PROYECTO, META_SEGUNDOS, claveFecha, sumarDias, diferenciaDias, siguienteMedianoche,
+  DURACION_PROYECTO, META_SEGUNDOS, reloj, claveFecha, sumarDias, diferenciaDias, siguienteMedianoche,
   fechaCorta, fechaLarga, fechaNumerica, nombreMes, diaSemanaLunes, formatoDuracion, formatoReloj,
 } from './fechas.js';
 
@@ -46,7 +46,7 @@ async function acreditar(inicio, fin) {
 }
 
 // Segundos de un día, incluyendo el bloque en curso que aún no se guardó.
-function segundosDia(fecha, ahora = Date.now()) {
+function segundosDia(fecha, ahora = reloj.ahora()) {
   let s = obtenerDia(fecha).segundos;
   const vivo = pomodoro?.tramoEnVivo(ahora);
   if (vivo) {
@@ -278,7 +278,7 @@ async function guardarBitacora() {
   const dia = obtenerDia(fechaAbierta);
   dia.entrada = Object.fromEntries(CAMPOS.map((c) => [c, $(`bit-${c}`).value]));
   await guardarDia(fechaAbierta, dia);
-  const h = new Date();
+  const h = new Date(reloj.ahora());
   $('bit-guardado').textContent = `Guardado a las ${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}`;
   firmaCalendario = '';
 }
@@ -288,20 +288,18 @@ async function guardarBitacora() {
 const CIRCUNFERENCIA = 2 * Math.PI * 52;
 
 function pintarPomodoro() {
-  const ahora = Date.now();
+  const ahora = reloj.ahora();
   const e = pomodoro.estado;
   const fase = e.fase;
   $('pom-fase').textContent = NOMBRES_FASE[fase] + (fase !== 'inactivo' && !pomodoro.corriendo ? ' (en pausa)' : '');
   const restante = pomodoro.restante(ahora) * ESCALA;
   $('pom-reloj').textContent = formatoReloj(restante);
-  const bloqueActual = fase === 'trabajo' ? e.bloquesCiclo + 1 : e.bloquesCiclo;
-  const enCiclo = ((Math.max(1, bloqueActual) - 1) % CONFIG_POMODORO.bloquesPorCiclo) + 1;
-  $('pom-ciclo').textContent = fase === 'inactivo'
-    ? `Bloques de hoy: ${obtenerDia(claveFecha()).bloquesCompletos || 0}`
-    : `Bloque ${enCiclo} de ${CONFIG_POMODORO.bloquesPorCiclo}`;
+  pintarCiclos(fase);
   const arco = $('pom-arco');
   arco.style.strokeDasharray = CIRCUNFERENCIA;
-  arco.style.strokeDashoffset = CIRCUNFERENCIA * (1 - pomodoro.progreso(ahora));
+  const prog = pomodoro.progreso(ahora);
+  arco.style.strokeDashoffset = CIRCUNFERENCIA * (1 - prog);
+  arco.style.opacity = prog > 0 ? 1 : 0;
   document.body.dataset.fase = fase;
 
   const aviso = $('pom-aviso');
@@ -317,6 +315,47 @@ function pintarPomodoro() {
   $('pom-saltar').hidden = !pomodoro.enDescanso;
 
   document.title = inactivo ? 'Bitácora 90-90-1' : `${formatoReloj(restante)} · ${NOMBRES_FASE[fase]}`;
+}
+
+// Marcadores de pomodoros del día: 3 para la meta y los extra después.
+function pintarCiclos(fase) {
+  const hechos = obtenerDia(claveFecha()).bloquesCompletos || 0;
+  const trabajando = fase === 'trabajo';
+  const actual = trabajando ? hechos + 1 : null;
+  const meta = CONFIG_POMODORO.bloquesPorCiclo;
+  const total = Math.max(meta, hechos + (trabajando ? 1 : 0));
+  const firma = `${hechos}|${actual}`;
+  const cont = $('pom-marcas');
+  if (cont.dataset.firma !== firma) {
+    cont.dataset.firma = firma;
+    cont.replaceChildren();
+    for (let n = 1; n <= total; n++) {
+      if (n === meta + 1) {
+        const sep = document.createElement('span');
+        sep.className = 'separador-meta';
+        sep.textContent = '+';
+        cont.appendChild(sep);
+      }
+      const m = document.createElement('span');
+      m.className = 'marca-pom' + (n > meta ? ' extra' : '') + (n <= hechos ? ' hecho' : '') + (n === actual ? ' actual' : '');
+      m.textContent = n <= hechos ? '✓' : n;
+      m.title = n <= hechos ? `Pomodoro ${n}: completado` : n === actual ? `Pomodoro ${n}: en curso` : `Pomodoro ${n}: pendiente`;
+      cont.appendChild(m);
+    }
+  }
+  let texto, chico;
+  if (trabajando) {
+    texto = actual <= meta ? `Vas en el pomodoro ${actual} de ${meta}` : `Vas en el pomodoro ${actual} (extra)`;
+    chico = actual <= meta ? `Pomodoro ${actual} de ${meta}` : `Pomodoro ${actual} · extra`;
+  } else if (hechos >= meta) {
+    texto = `¡${hechos} pomodoros hoy! Meta cumplida`;
+    chico = `${hechos} completados`;
+  } else {
+    texto = fase === 'inactivo' ? `Siguiente: pomodoro ${hechos + 1} de ${meta}` : `${hechos} de ${meta} pomodoros completados`;
+    chico = `${hechos} de ${meta} completados`;
+  }
+  $('pom-ciclo-texto').textContent = texto;
+  $('pom-ciclo').textContent = chico;
 }
 
 function sonar(veces = 2) {
@@ -362,7 +401,7 @@ async function alEventoPomodoro(tipo, datos) {
 function conectarPomodoro() {
   $('pom-iniciar').onclick = () => {
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-    pomodoro.iniciarTrabajo(Date.now(), claveFecha());
+    pomodoro.iniciarTrabajo(reloj.ahora(), claveFecha());
     tic();
   };
   $('pom-pausar').onclick = () => { pomodoro.pausar(); tic(); };
@@ -374,6 +413,7 @@ function conectarPomodoro() {
 // ---------- Ciclo principal ----------
 
 function tic() {
+  pintarSimulador();
   if (!proyecto || !pomodoro) return;
   pomodoro.actualizar();
   const hoy = claveFecha();
@@ -451,8 +491,35 @@ function conectarAjustes() {
 
 // ---------- Arranque ----------
 
+function conectarSimulador() {
+  const CLAVE = 'b90901-prueba:desfase';
+  reloj.desfase = Number(localStorage.getItem(CLAVE)) || 0;
+  const mover = (dias) => {
+    pomodoro?.detener(); // no se arrastra un bloque a otro día
+    reloj.desfase = dias === 0 ? 0 : reloj.desfase + dias * 86400000;
+    localStorage.setItem(CLAVE, String(reloj.desfase));
+    firmaCalendario = '';
+    if (fechaAbierta) location.hash = `#/dia/${claveFecha()}`;
+    rutear();
+    tic();
+  };
+  $('prueba-anterior').onclick = () => mover(-1);
+  $('prueba-siguiente').onclick = () => mover(1);
+  $('prueba-hoy').onclick = () => mover(0);
+}
+
+function pintarSimulador() {
+  if (!MODO_PRUEBA) return;
+  $('prueba-fecha').textContent = fechaLarga(claveFecha());
+  $('prueba-hoy').hidden = reloj.desfase === 0;
+}
+
 async function arrancar() {
-  if (MODO_PRUEBA) $('aviso-prueba').hidden = false;
+  if (MODO_PRUEBA) {
+    $('aviso-prueba').hidden = false;
+    conectarSimulador();
+  }
+  hoyAnterior = claveFecha();
   proyecto = await almacen.obtenerProyecto();
   dias = await almacen.obtenerDias();
   pomodoro = new Pomodoro({
