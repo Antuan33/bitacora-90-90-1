@@ -10,6 +10,7 @@ Bitácora calendarizada para cumplir **un objetivo** en **90 días**, dedicando 
 - **Pomodoro:** bloques de 30 min de trabajo, 5 min de descanso y 15 min de descanso largo cada 3 bloques. 3 bloques = 90 minutos. Puedes seguir con más bloques: los minutos extra suman al total de horas del proyecto. Si un bloque cruza la medianoche, cada minuto se cuenta en el día que corresponde.
 - **Modo prueba:** agrega `?prueba=1` a la dirección para que 1 minuto dure 1 segundo. Usa datos separados de la bitácora real , trae botones para simular el paso de los días y permite llenar la bitácora de cualquier día.
 - **Marcadores de pomodoros:** bajo el reloj se ve en qué pomodoro vas (1, 2 o 3) y los extra después del signo +.
+- **Varios proyectos:** se pueden llevar varios proyectos a la vez, cada uno con su calendario de 90 días, su bitácora y su meta de 90 minutos. Se eligen por nombre en la cabecera; la pantalla *Proyectos* separa los activos de los terminados. El Pomodoro registra el tiempo en el proyecto elegido al iniciar el bloque. Un proyecto se puede marcar como terminado antes de tiempo (sus bitácoras quedan para consulta) o eliminarse con todas sus bitácoras.
 - **Copia de seguridad:** en Ajustes se puede descargar e importar una copia en JSON.
 
 ## Estructura
@@ -29,6 +30,6 @@ Es HTML, CSS y JavaScript puro, sin compilación: sirve igual en GitHub Pages qu
 
 Toda la app habla con los datos solo a través de `js/almacenamiento.js`. Para migrar a PHP + MySQL en Hostinger bastará con:
 
-1. Crear una API en PHP (`api.php`) con login por contraseña y tablas `proyecto` y `dias`.
+1. Crear una API en PHP (`api.php`) con login por contraseña y tablas `proyectos` y `dias` (con `proyecto_id`).
 2. Escribir un `AlmacenServidor` con la misma interfaz que `AlmacenLocal` (que use `fetch` a la API) y devolverlo en `crearAlmacen()`.
 3. Importar la copia JSON descargada desde la versión de GitHub para no perder lo registrado.
