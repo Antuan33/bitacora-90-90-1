@@ -59,8 +59,8 @@
   <section id="pantalla-inicio" class="pantalla-inicio" hidden>
     <form id="form-inicio" class="tarjeta formulario">
       <h2 id="inicio-titulo">Aperturar proyecto</h2>
-      <p class="ayuda">Durante 90 días seguidos (lunes a domingo, feriados incluidos) dedicarás al menos
-        90 minutos diarios a tu objetivo. Cada día que llegues a los 90 minutos con el Pomodoro quedará en
+      <p class="ayuda">Durante 90 días seguidos (lunes a domingo, feriados incluidos) dedicarás cada día a tu
+        objetivo el tiempo que elijas como meta. Cada día que llegues a tu meta con el Pomodoro quedará en
         verde; si no, quedará en rojo al cerrar el día a medianoche.</p>
       <label>Proyecto
         <input name="nombre" required placeholder="Ej.: Juego de Inglés" maxlength="120">
@@ -73,6 +73,13 @@
       </label>
       <label>Fecha de inicio
         <input name="inicio" type="date" required>
+      </label>
+      <label>Meta diaria
+        <select name="metaMin">
+          <option value="30">30 minutos (1 pomodoro)</option>
+          <option value="60">60 minutos (2 pomodoros)</option>
+          <option value="90" selected>90 minutos (3 pomodoros)</option>
+        </select>
       </label>
       <button class="btn btn-primario" type="submit">Aperturar proyecto</button>
       <a id="inicio-cancelar" class="btn btn-fantasma" href="#/proyectos" hidden>Cancelar</a>
@@ -114,7 +121,7 @@
           <span id="hoy-minutos" class="hoy-minutos">0 de 90 min</span>
         </div>
         <div class="barra"><div id="hoy-barra" class="barra-relleno"></div></div>
-        <p id="hoy-texto" class="ayuda">Completa 3 bloques de 30 minutos para cumplir el día.</p>
+        <p id="hoy-texto" class="ayuda"></p>
         <a id="hoy-enlace" class="btn btn-bloque" href="#">📝 Abrir la bitácora de hoy</a>
       </section>
 
@@ -225,6 +232,13 @@
       <label>Tema inicial <input name="tema" maxlength="120"></label>
       <label>Ejecutor <input name="ejecutor" required maxlength="120"></label>
       <label>Fecha de inicio <input name="inicio" type="date" required></label>
+      <label>Meta diaria
+        <select name="metaMin">
+          <option value="30">30 minutos (1 pomodoro)</option>
+          <option value="60">60 minutos (2 pomodoros)</option>
+          <option value="90" selected>90 minutos (3 pomodoros)</option>
+        </select>
+      </label>
       <div class="fila-botones">
         <button class="btn btn-primario" value="guardar">Guardar cambios</button>
         <button class="btn btn-fantasma" value="cancelar" formnovalidate>Cancelar</button>

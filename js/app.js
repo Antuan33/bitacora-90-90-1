@@ -1,7 +1,7 @@
 import { crearAlmacen, nuevoId, ErrorSesion } from './almacenamiento.js';
 import { Pomodoro, CONFIG_POMODORO, NOMBRES_FASE } from './pomodoro.js';
 import {
-  DURACION_PROYECTO, META_SEGUNDOS, reloj, claveFecha, sumarDias, diferenciaDias, siguienteMedianoche,
+  DURACION_PROYECTO, reloj, claveFecha, sumarDias, diferenciaDias, siguienteMedianoche,
   fechaCorta, fechaLarga, fechaNumerica, nombreMes, diaSemanaLunes, formatoDuracion, formatoReloj,
 } from './fechas.js';
 
@@ -76,10 +76,15 @@ const enProyecto = (fecha, p = proyecto) => fecha >= p.inicio && fecha <= fechaF
 // Un proyecto termina al pasar su día 90 o cuando se marca como terminado.
 const terminado = (p, hoy = claveFecha()) => Boolean(p.cerrado) || hoy > fechaFin(p);
 
+// Meta diaria de cada proyecto: 30, 60 o 90 minutos (los proyectos antiguos quedan en 90).
+const metaMin = (p = proyecto) => ([30, 60, 90].includes(Number(p?.metaMin)) ? Number(p.metaMin) : 90);
+const metaSeg = (p = proyecto) => metaMin(p) * 60;
+const bloquesMeta = (p = proyecto) => Math.round(metaMin(p) / CONFIG_POMODORO.trabajoMin);
+
 // Sin estados intermedios: un día cerrado es cumplido o no cumplido.
 function estadoDia(fecha, hoy = claveFecha(), p = proyecto) {
   if (fecha > hoy || (p.cerrado && fecha > p.cerrado)) return 'futuro';
-  if (segundosDia(fecha, p.id) >= META_SEGUNDOS) return 'cumplido';
+  if (segundosDia(fecha, p.id) >= metaSeg(p)) return 'cumplido';
   if (fecha === hoy) return 'hoy';
   return 'incumplido';
 }
@@ -129,7 +134,7 @@ function pintarSelector() {
     for (const p of lista) g.appendChild(new Option(p.nombre, p.id, false, p.id === proyecto?.id));
     sel.appendChild(g);
   }
-  $('cab-proyecto').textContent = proyecto ? `${proyecto.nombre} · ${proyecto.ejecutor}` : '90 días · 90 minutos · 1 objetivo';
+  $('cab-proyecto').textContent = proyecto ? `${proyecto.nombre} · ${proyecto.ejecutor} · meta ${metaMin()} min` : '90 días · 90 minutos · 1 objetivo';
 }
 
 function rutear() {
@@ -274,7 +279,7 @@ function tarjetaProyecto(p, hoy) {
   cab.append(h, et);
   const sub = document.createElement('div');
   sub.className = 'proy-sub';
-  sub.textContent = `${p.tema ? p.tema + ' · ' : ''}${p.ejecutor} · ${fechaCorta(p.inicio)} al ${fechaCorta(fechaFin(p))}`;
+  sub.textContent = `${p.tema ? p.tema + ' · ' : ''}${p.ejecutor} · Meta ${metaMin(p)} min · ${fechaCorta(p.inicio)} al ${fechaCorta(fechaFin(p))}`;
   const datos = document.createElement('div');
   datos.className = 'proy-datos';
   datos.innerHTML = `<span><b class="v">${r.cumplidos}</b> cumplidos</span><span><b class="r">${r.incumplidos}</b> no cumplidos</span><span><b>${formatoDuracion(r.total)}</b></span>`;
@@ -365,16 +370,16 @@ function pintarResumen() {
 
   const seg = segundosDia(hoy);
   const min = Math.floor(seg / 60);
-  $('hoy-minutos').textContent = `${min} de 90 min`;
-  $('hoy-barra').style.width = `${Math.min(100, (seg / META_SEGUNDOS) * 100)}%`;
-  $('hoy-barra').classList.toggle('lleno', seg >= META_SEGUNDOS);
+  $('hoy-minutos').textContent = `${min} de ${metaMin()} min`;
+  $('hoy-barra').style.width = `${Math.min(100, (seg / metaSeg()) * 100)}%`;
+  $('hoy-barra').classList.toggle('lleno', seg >= metaSeg());
   let texto;
   if (proyecto.cerrado) texto = 'Este proyecto está marcado como terminado.';
   else if (!enProyecto(hoy)) texto = hoy < proyecto.inicio ? 'El proyecto aún no comienza.' : '¡Proyecto de 90 días terminado!';
-  else if (seg >= META_SEGUNDOS) {
-    const extra = Math.floor((seg - META_SEGUNDOS) / 60);
+  else if (seg >= metaSeg()) {
+    const extra = Math.floor((seg - metaSeg()) / 60);
     texto = `¡Día cumplido! 🎉${extra > 0 ? ` Llevas ${extra} min extra.` : ' Si quieres, sigue con otro bloque.'}`;
-  } else texto = `Te faltan ${Math.ceil((META_SEGUNDOS - seg) / 60)} min. El día cierra a medianoche.`;
+  } else texto = `Te faltan ${Math.ceil((metaSeg() - seg) / 60)} min. El día cierra a medianoche.`;
   $('hoy-texto').textContent = texto;
   $('hoy-enlace').hidden = !enProyecto(hoy) || Boolean(proyecto.cerrado);
   $('hoy-enlace').href = `#/dia/${hoy}`;
@@ -441,7 +446,7 @@ function pintarTiempoBitacora() {
   const f = fechaAbierta;
   const est = estadoDia(f);
   const seg = segundosDia(f);
-  $('bit-tiempo').textContent = `${Math.floor(seg / 60)} min (meta: 90 min)`;
+  $('bit-tiempo').textContent = `${Math.floor(seg / 60)} min (meta: ${metaMin()} min)`;
   const ins = $('bit-estado');
   ins.className = `insignia ${est}`;
   ins.textContent = { cumplido: '✔ Cumplido', incumplido: '✖ No cumplido', hoy: '● En curso', futuro: 'Por venir' }[est];
@@ -526,9 +531,9 @@ function pintarCiclos(fase) {
   const hechos = pid ? obtenerDia(claveFecha(), pid).bloquesCompletos || 0 : 0;
   const trabajando = fase === 'trabajo';
   const actual = trabajando ? hechos + 1 : null;
-  const meta = CONFIG_POMODORO.bloquesPorCiclo;
+  const meta = bloquesMeta(proyectoPorId(pid) || proyecto);
   const total = Math.max(meta, hechos + (trabajando ? 1 : 0));
-  const firma = `${pid}|${hechos}|${actual}`;
+  const firma = `${pid}|${meta}|${hechos}|${actual}`;
   const cont = $('pom-marcas');
   if (cont.dataset.firma !== firma) {
     cont.dataset.firma = firma;
@@ -552,7 +557,7 @@ function pintarCiclos(fase) {
     texto = actual <= meta ? `Vas en el pomodoro ${actual} de ${meta}` : `Vas en el pomodoro ${actual} (extra)`;
     chico = actual <= meta ? `Pomodoro ${actual} de ${meta}` : `Pomodoro ${actual} · extra`;
   } else if (hechos >= meta) {
-    texto = `¡${hechos} pomodoros hoy! Meta cumplida`;
+    texto = `¡${hechos} ${hechos === 1 ? 'pomodoro' : 'pomodoros'} hoy! Meta cumplida`;
     chico = `${hechos} completados`;
   } else {
     texto = fase === 'inactivo' ? `Siguiente: pomodoro ${hechos + 1} de ${meta}` : `${hechos} de ${meta} pomodoros completados`;
@@ -713,6 +718,7 @@ function conectarAjustes() {
     form.tema.value = proyecto.tema || '';
     form.ejecutor.value = proyecto.ejecutor;
     form.inicio.value = proyecto.inicio;
+    form.metaMin.value = String(metaMin());
     pintarEstadoAjustes();
     dlg.returnValue = '';
     dlg.showModal();
@@ -725,6 +731,7 @@ function conectarAjustes() {
       tema: form.tema.value.trim(),
       ejecutor: form.ejecutor.value.trim(),
       inicio: form.inicio.value,
+      metaMin: Number(form.metaMin.value),
     });
     rutear();
   });
@@ -891,6 +898,7 @@ async function arrancar() {
       tema: f.tema.value.trim(),
       ejecutor: f.ejecutor.value.trim(),
       inicio: f.inicio.value,
+      metaMin: Number(f.metaMin.value),
       creado: new Date().toISOString(),
     };
     proyectos.push(nuevo);
