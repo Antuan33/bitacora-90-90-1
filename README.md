@@ -1,0 +1,33 @@
+# Bitácora 90-90-1
+
+Bitácora calendarizada para cumplir **un objetivo** en **90 días**, dedicando **90 minutos diarios**, con un temporizador Pomodoro integrado.
+
+## Cómo funciona
+
+- **Aperturar proyecto:** la primera vez se pide el nombre del proyecto, el tema, el ejecutor y la fecha de inicio. El proyecto dura 90 días corridos (lunes a domingo, feriados incluidos).
+- **Calendario:** 90 tarjetas. Verde = el día llegó a 90 minutos de Pomodoro. Rojo = el día cerró a medianoche sin llegar. El día de hoy se ve en azul mientras está en curso y pasa a verde en cuanto llega a 90 minutos.
+- **Bitácora del día:** al entrar a un día se abre la bitácora con los campos de la plantilla (Proyecto, Tema, Ejecutor, Fecha, Día N de 90, Lo que aprendí, Necesito mejorar, Acciones para mejorar, Notas). Se llena durante el día y se guarda sola; los días pasados quedan de solo lectura.
+- **Pomodoro:** bloques de 30 min de trabajo, 5 min de descanso y 15 min de descanso largo cada 3 bloques. 3 bloques = 90 minutos. Puedes seguir con más bloques: los minutos extra suman al total de horas del proyecto. Si un bloque cruza la medianoche, cada minuto se cuenta en el día que corresponde.
+- **Modo prueba:** agrega `?prueba=1` a la dirección para que 1 minuto dure 1 segundo. Usa datos separados de la bitácora real.
+- **Copia de seguridad:** en Ajustes se puede descargar e importar una copia en JSON.
+
+## Estructura
+
+```
+index.html
+css/estilos.css
+js/app.js             interfaz y lógica de la bitácora
+js/pomodoro.js        temporizador (basado en marcas de reloj)
+js/fechas.js          utilidades de fechas en hora local
+js/almacenamiento.js  capa de datos (hoy: localStorage)
+```
+
+Es HTML, CSS y JavaScript puro, sin compilación: sirve igual en GitHub Pages que en cualquier hosting.
+
+## Fase 2: Hostinger (pendiente)
+
+Toda la app habla con los datos solo a través de `js/almacenamiento.js`. Para migrar a PHP + MySQL en Hostinger bastará con:
+
+1. Crear una API en PHP (`api.php`) con login por contraseña y tablas `proyecto` y `dias`.
+2. Escribir un `AlmacenServidor` con la misma interfaz que `AlmacenLocal` (que use `fetch` a la API) y devolverlo en `crearAlmacen()`.
+3. Importar la copia JSON descargada desde la versión de GitHub para no perder lo registrado.

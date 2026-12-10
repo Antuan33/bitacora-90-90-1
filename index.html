@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bitácora 90-90-1</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍅</text></svg>">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <div id="aviso-prueba" class="aviso-prueba" hidden>
+    MODO PRUEBA: 1 minuto dura 1 segundo y los datos se guardan aparte de tu bitácora real.
+    <a href="./">Salir del modo prueba</a>
+  </div>
+
+  <header class="cabecera">
+    <div class="marca">
+      <span class="logo" aria-hidden="true">🍅</span>
+      <div>
+        <h1>Bitácora 90-90-1</h1>
+        <p id="cab-proyecto" class="sub">90 días · 90 minutos · 1 objetivo</p>
+      </div>
+    </div>
+    <button id="btn-ajustes" class="btn btn-fantasma" hidden>⚙️ Ajustes</button>
+  </header>
+
+  <!-- Pantalla para aperturar el proyecto -->
+  <section id="pantalla-inicio" class="pantalla-inicio" hidden>
+    <form id="form-inicio" class="tarjeta formulario">
+      <h2>Aperturar proyecto</h2>
+      <p class="ayuda">Durante 90 días seguidos (lunes a domingo, feriados incluidos) dedicarás al menos
+        90 minutos diarios a tu objetivo. Cada día que llegues a los 90 minutos con el Pomodoro quedará en
+        verde; si no, quedará en rojo al cerrar el día a medianoche.</p>
+      <label>Proyecto
+        <input name="nombre" required placeholder="Ej.: Juego de Inglés" maxlength="120">
+      </label>
+      <label>Tema inicial
+        <input name="tema" placeholder="Ej.: Personajes" maxlength="120">
+      </label>
+      <label>Ejecutor
+        <input name="ejecutor" required placeholder="Tu nombre" maxlength="120">
+      </label>
+      <label>Fecha de inicio
+        <input name="inicio" type="date" required>
+      </label>
+      <button class="btn btn-primario" type="submit">Aperturar proyecto</button>
+      <p class="ayuda">¿Tienes una copia de seguridad? <label class="enlace">Importarla<input id="importar-inicio" type="file" accept="application/json,.json" hidden></label></p>
+    </form>
+  </section>
+
+  <!-- Aplicación principal -->
+  <div id="pantalla-app" class="pantalla-app" hidden>
+    <aside class="lateral">
+      <section class="tarjeta pomodoro" aria-label="Pomodoro">
+        <p id="pom-fase" class="pom-fase">Listo para trabajar</p>
+        <div class="pom-anillo">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="pista" cx="60" cy="60" r="52"></circle>
+            <circle id="pom-arco" class="arco" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <div class="pom-reloj"><span id="pom-reloj">30:00</span><small id="pom-ciclo">Bloque 1 de 3</small></div>
+        </div>
+        <p id="pom-aviso" class="pom-aviso" hidden></p>
+        <div class="pom-botones">
+          <button id="pom-iniciar" class="btn btn-primario">▶ Iniciar bloque de 30 min</button>
+          <button id="pom-pausar" class="btn" hidden>⏸ Pausar</button>
+          <button id="pom-reanudar" class="btn btn-primario" hidden>▶ Reanudar</button>
+          <button id="pom-detener" class="btn btn-fantasma" hidden>⏹ Terminar bloque</button>
+          <button id="pom-saltar" class="btn btn-fantasma" hidden>⏭ Saltar descanso</button>
+        </div>
+        <p class="ayuda pom-regla">30 min de trabajo · 5 min de descanso · 15 min de descanso cada 3 bloques</p>
+      </section>
+
+      <section class="tarjeta hoy" aria-label="Progreso de hoy">
+        <div class="hoy-cab">
+          <h3>Hoy</h3>
+          <span id="hoy-minutos" class="hoy-minutos">0 de 90 min</span>
+        </div>
+        <div class="barra"><div id="hoy-barra" class="barra-relleno"></div></div>
+        <p id="hoy-texto" class="ayuda">Completa 3 bloques de 30 minutos para cumplir el día.</p>
+        <a id="hoy-enlace" class="btn btn-bloque" href="#">📝 Abrir la bitácora de hoy</a>
+      </section>
+
+      <section class="tarjeta resumen" aria-label="Resumen del proyecto">
+        <div class="dato"><span id="res-dia" class="valor">–</span><span class="etiqueta">Día actual</span></div>
+        <div class="dato"><span id="res-total" class="valor">0 h</span><span class="etiqueta">Horas acumuladas</span></div>
+        <div class="dato verde"><span id="res-cumplidos" class="valor">0</span><span class="etiqueta">Días cumplidos</span></div>
+        <div class="dato rojo"><span id="res-incumplidos" class="valor">0</span><span class="etiqueta">Días no cumplidos</span></div>
+        <div class="dato"><span id="res-racha" class="valor">0</span><span class="etiqueta">Racha actual</span></div>
+        <div class="dato"><span id="res-restantes" class="valor">90</span><span class="etiqueta">Días restantes</span></div>
+      </section>
+    </aside>
+
+    <main class="principal">
+      <section id="vista-calendario">
+        <div class="vista-cab">
+          <h2>Calendario de 90 días</h2>
+          <div class="leyenda">
+            <span><i class="punto cumplido"></i>Cumplido</span>
+            <span><i class="punto incumplido"></i>No cumplido</span>
+            <span><i class="punto hoy"></i>Hoy (en curso)</span>
+            <span><i class="punto futuro"></i>Por venir</span>
+          </div>
+        </div>
+        <div class="semana-cab">
+          <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+        </div>
+        <div id="calendario" class="calendario"></div>
+      </section>
+
+      <section id="vista-dia" hidden>
+        <div class="vista-cab">
+          <a href="#" class="btn btn-fantasma">← Volver al calendario</a>
+          <div class="nav-dias">
+            <a id="dia-anterior" class="btn btn-fantasma" href="#">‹ Día anterior</a>
+            <a id="dia-siguiente" class="btn btn-fantasma" href="#">Día siguiente ›</a>
+          </div>
+        </div>
+
+        <article id="bitacora" class="tarjeta bitacora">
+          <header class="bit-titulo">
+            <h2>BITÁCORA DE APRENDIZAJE</h2>
+            <span id="bit-estado" class="insignia"></span>
+          </header>
+          <div class="bit-datos">
+            <div><span class="et">PROYECTO:</span> <span id="bit-proyecto"></span></div>
+            <div><span class="et">TEMA:</span> <input id="bit-tema" class="en-linea" maxlength="120"></div>
+            <div><span class="et">Ejecutor:</span> <span id="bit-ejecutor"></span></div>
+            <div><span class="et">FECHA:</span> <span id="bit-fecha"></span></div>
+            <div><span class="et">Día:</span> <span id="bit-dia"></span></div>
+            <div><span class="et">Tiempo:</span> <span id="bit-tiempo"></span></div>
+          </div>
+          <p id="bit-mensaje" class="bit-mensaje" hidden></p>
+          <div class="bit-campos">
+            <label><span>LO QUE APRENDÍ</span><textarea id="bit-aprendi" rows="6"></textarea></label>
+            <label><span>NECESITO MEJORAR</span><textarea id="bit-mejorar" rows="6"></textarea></label>
+            <label><span>ACCIONES PARA MEJORAR</span><textarea id="bit-acciones" rows="6"></textarea></label>
+            <label><span>NOTAS</span><textarea id="bit-notas" rows="6"></textarea></label>
+          </div>
+          <footer class="bit-pie">
+            <span id="bit-guardado" class="ayuda"></span>
+            <span id="bit-bloques" class="ayuda"></span>
+          </footer>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="dlg-ajustes" class="dialogo">
+    <form id="form-ajustes" method="dialog" class="formulario">
+      <h2>Ajustes del proyecto</h2>
+      <label>Proyecto <input name="nombre" required maxlength="120"></label>
+      <label>Tema inicial <input name="tema" maxlength="120"></label>
+      <label>Ejecutor <input name="ejecutor" required maxlength="120"></label>
+      <label>Fecha de inicio <input name="inicio" type="date" required></label>
+      <div class="fila-botones">
+        <button class="btn btn-primario" value="guardar">Guardar cambios</button>
+        <button class="btn btn-fantasma" value="cancelar" formnovalidate>Cancelar</button>
+      </div>
+      <hr>
+      <h3>Copia de seguridad</h3>
+      <p class="ayuda">Por ahora los datos viven solo en este navegador. Descarga una copia de vez en cuando.</p>
+      <div class="fila-botones">
+        <button type="button" id="btn-exportar" class="btn">⬇ Descargar copia</button>
+        <label class="btn">⬆ Importar copia<input id="importar-ajustes" type="file" accept="application/json,.json" hidden></label>
+      </div>
+      <hr>
+      <h3>Zona de cuidado</h3>
+      <button type="button" id="btn-borrar" class="btn btn-peligro">Borrar todo y empezar un proyecto nuevo</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
