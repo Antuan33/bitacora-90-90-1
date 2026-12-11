@@ -47,6 +47,37 @@ return [
 2. La primera vez te pedirá **crear tu contraseña** (mínimo 8 caracteres). Es la que usarás para entrar desde cualquier dispositivo.
 3. Para traer lo que hiciste en GitHub Pages: en https://antuan33.github.io/bitacora-90-90-1/ ve a **Ajustes → Descargar copia**. Luego, en proyect.space/bitacora, **Ajustes → Importar copia** (o "Importarla" en la pantalla inicial).
 
+## 5. Recordatorios (email y notificaciones)
+
+### 5.1 Revisión automática (cron) — obligatorio para los avisos
+
+1. hPanel → proyect.space → **Avanzado → Cron Jobs**.
+2. Tipo: **PHP**.
+3. En "Comando a ejecutar" ya aparece `/usr/bin/php /home/u235466850/`. Completa con:
+   `domains/proyect.space/public_html/bitacora/api/cron.php`
+4. Frecuencia: **cada 5 minutos** (minuto `*/5`, el resto `*`).
+5. **Guardar**. Con **Ejecutar ahora** / **Ver salida** puedes comprobar que corre sin errores.
+
+### 5.2 Correo que envía los avisos — recomendado
+
+1. hPanel → **Correos** → crea el buzón `bitacora@proyect.space` con una contraseña.
+2. En `public_html/bitacora-config.php` agrega (antes de `];`):
+
+```php
+    'smtp_host'    => 'smtp.hostinger.com',
+    'smtp_puerto'  => 465,
+    'smtp_usuario' => 'bitacora@proyect.space',
+    'smtp_clave'   => 'CONTRASEÑA_DEL_BUZÓN',
+```
+
+Sin esto se intenta enviar con la función `mail()` de PHP, que suele terminar en spam.
+
+### 5.3 En la app
+
+- **🔔 Recordatorios**: hora para cada día de la semana, fechas especiales, tu email y el botón **Activar notificaciones en este dispositivo** (hazlo en cada teléfono o computador).
+- En iPhone, primero **Compartir → Agregar a pantalla de inicio** y abre la bitácora desde ese ícono.
+- **Enviar un aviso de prueba ahora** para comprobar que llegan.
+
 ## Cambiar de dominio u hosting más adelante
 
 Tus datos no dependen del dominio:

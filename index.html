@@ -6,6 +6,11 @@
   <title>Bitácora 90-90-1</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍅</text></svg>">
   <link rel="stylesheet" href="css/estilos.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#d9480f">
+  <link rel="apple-touch-icon" href="iconos/icono-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bitácora">
 </head>
 <body>
   <div id="aviso-prueba" class="aviso-prueba" hidden>
@@ -35,6 +40,7 @@
       </label>
       <a class="btn btn-fantasma" href="#/general">🗓 General</a>
       <a class="btn btn-fantasma" href="#/proyectos">📁 Proyectos</a>
+      <button id="btn-recordatorios" class="btn btn-fantasma">🔔 Recordatorios</button>
       <button id="btn-ajustes" class="btn btn-fantasma">⚙️ Ajustes</button>
     </div>
   </header>
@@ -273,6 +279,69 @@
       <div class="fila-botones">
         <button type="button" id="btn-borrar-proyecto" class="btn btn-peligro">Eliminar este proyecto</button>
         <button type="button" id="btn-borrar" class="btn btn-peligro">Borrar todos los proyectos</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-recordatorios" class="dialogo dialogo-ancho">
+    <form id="form-recordatorios" method="dialog" class="formulario">
+      <h2>🔔 Recordatorios</h2>
+      <p class="ayuda">Proyecto: <strong id="rec-proyecto"></strong>. Antes de avisarte se revisa tu bitácora:
+        si ya cumpliste la meta del día no llega nada, y si vas a medias te dice cuántos minutos faltan.</p>
+      <p id="rec-local" class="aviso-suave" hidden>Los recordatorios funcionan en tu versión de Hostinger
+        (<a href="https://proyect.space/bitacora/">proyect.space/bitacora</a>), porque necesitan un servidor que los envíe aunque tengas la app cerrada.</p>
+
+      <h3>Hora de cada día</h3>
+      <p class="ayuda">Deja vacío el día que no quieras aviso.</p>
+      <div id="rec-semana" class="rec-semana"></div>
+      <button type="button" id="rec-copiar" class="btn btn-mini">Usar la hora del lunes en todos los días</button>
+
+      <h3>Fechas especiales</h3>
+      <p class="ayuda">Para un día puntual (por ejemplo, el domingo que saldrás a desayunar). Hora vacía = ese día sin aviso.</p>
+      <div id="rec-especiales" class="rec-especiales"></div>
+      <button type="button" id="rec-agregar" class="btn btn-mini">＋ Agregar fecha</button>
+
+      <div id="rec-hoy" class="rec-hoy"></div>
+
+      <div id="rec-canales" hidden>
+        <hr>
+        <h3>Cómo avisarme (todos los proyectos)</h3>
+        <label class="fila-check"><input type="checkbox" id="rec-usar-email"> Por email</label>
+        <label>Email <input type="email" id="rec-email" placeholder="tu@correo.com" autocomplete="email"></label>
+        <label class="fila-check"><input type="checkbox" id="rec-usar-push"> Notificación en mis dispositivos</label>
+        <p id="rec-push-estado" class="ayuda"></p>
+        <div class="fila-botones">
+          <button type="button" id="rec-activar-push" class="btn">📲 Activar notificaciones en este dispositivo</button>
+          <button type="button" id="rec-desactivar-push" class="btn btn-fantasma" hidden>Desactivar en este dispositivo</button>
+        </div>
+        <p id="rec-ios" class="ayuda" hidden>En iPhone: primero toca <b>Compartir → Agregar a pantalla de inicio</b>, abre la bitácora desde ese ícono y luego activa las notificaciones.</p>
+        <button type="button" id="rec-probar" class="btn">Enviar un aviso de prueba ahora</button>
+        <p id="rec-cron" class="ayuda"></p>
+      </div>
+      <p id="rec-mensaje" class="ayuda"></p>
+      <div class="fila-botones">
+        <button class="btn btn-primario" value="guardar">Guardar</button>
+        <button class="btn btn-fantasma" value="cancelar" formnovalidate>Cerrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-posponer" class="dialogo">
+    <form id="form-posponer" method="dialog" class="formulario">
+      <h2>⏰ Posponer el recordatorio</h2>
+      <p class="ayuda"><strong id="pos-proyecto"></strong> · <span id="pos-fecha"></span></p>
+      <p id="pos-actual" class="ayuda"></p>
+      <div class="fila-botones">
+        <button type="button" class="btn btn-mini" data-minutos="30">En 30 min</button>
+        <button type="button" class="btn btn-mini" data-minutos="60">En 1 hora</button>
+        <button type="button" class="btn btn-mini" data-minutos="120">En 2 horas</button>
+      </div>
+      <label>O elige la hora <input type="time" id="pos-hora"></label>
+      <p class="ayuda">Solo cambia el aviso de este día; los demás días siguen igual.</p>
+      <div class="fila-botones">
+        <button class="btn btn-primario" value="guardar">Guardar</button>
+        <button class="btn" value="ninguno">Hoy ya no me avises</button>
+        <button class="btn btn-fantasma" value="cancelar" formnovalidate>Cancelar</button>
       </div>
     </form>
   </dialog>

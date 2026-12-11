@@ -139,6 +139,17 @@ function pintarSelector() {
 
 function rutear() {
   const h = location.hash;
+  // Enlaces de los recordatorios: #/abrir/<proyecto>/<fecha> y #/posponer/<proyecto>/<fecha>
+  const enlace = h.match(/^#\/(abrir|posponer)\/([^/]+)\/(\d{4}-\d{2}-\d{2})$/);
+  if (enlace && proyectos.length) {
+    const [, tipo, pid, fecha] = enlace;
+    (async () => {
+      if (proyectoPorId(pid)) await seleccionarProyecto(decodeURIComponent(pid));
+      if (tipo === 'abrir') location.replace(`#/dia/${fecha}`);
+      else { location.replace('#/'); abrirPosponer(decodeURIComponent(pid), fecha); }
+    })();
+    return;
+  }
   const m = h.match(/^#\/dia\/(\d{4}-\d{2}-\d{2})$/);
   if (!proyectos.length || h === '#/nuevo') vista = 'nuevo';
   else if (h === '#/proyectos') vista = 'proyectos';
@@ -775,6 +786,213 @@ function conectarAjustes() {
   };
 }
 
+// ---------- Recordatorios ----------
+
+const DIAS_SEMANA = [['1', 'Lunes'], ['2', 'Martes'], ['3', 'Miércoles'], ['4', 'Jueves'], ['5', 'Viernes'], ['6', 'Sábado'], ['0', 'Domingo']];
+const esIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+function horaDelDia(p, fecha, pospuesto = '') {
+  if (pospuesto) return pospuesto === '-' ? '' : pospuesto;
+  const rec = p.recordatorios || {};
+  if (rec.especiales && fecha in rec.especiales) return rec.especiales[fecha];
+  return rec.semana?.[String(new Date(fecha + 'T12:00').getDay())] || '';
+}
+
+function filaEspecial(fecha = '', hora = '') {
+  const fila = document.createElement('div');
+  fila.className = 'fila';
+  const f = Object.assign(document.createElement('input'), { type: 'date', value: fecha, className: 'esp-fecha' });
+  const h = Object.assign(document.createElement('input'), { type: 'time', value: hora, className: 'esp-hora' });
+  const x = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-fantasma btn-mini', textContent: '✕', title: 'Quitar' });
+  x.onclick = () => fila.remove();
+  fila.append(f, h, x);
+  $('rec-especiales').appendChild(fila);
+}
+
+async function registrarSW() {
+  if (!('serviceWorker' in navigator)) return null;
+  return navigator.serviceWorker.register('sw.js');
+}
+
+async function estadoPush(cfg) {
+  const est = $('rec-push-estado');
+  const activar = $('rec-activar-push');
+  const desactivar = $('rec-desactivar-push');
+  $('rec-ios').hidden = !(esIOS && !instalada);
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    est.textContent = esIOS && !instalada
+      ? 'Este iPhone necesita la bitácora instalada en la pantalla de inicio para recibir notificaciones.'
+      : 'Este navegador no permite notificaciones push.';
+    activar.hidden = true; desactivar.hidden = true;
+    return;
+  }
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sus = await reg?.pushManager.getSubscription();
+  const n = cfg?.dispositivos ?? 0;
+  if (Notification.permission === 'denied') {
+    est.textContent = 'Bloqueaste las notificaciones de este sitio. Actívalas en los ajustes del navegador.';
+  } else {
+    est.textContent = (sus ? '✅ Este dispositivo recibe notificaciones.' : 'Este dispositivo todavía no recibe notificaciones.')
+      + ` Dispositivos activos: ${n}.`;
+  }
+  activar.hidden = Boolean(sus);
+  desactivar.hidden = !sus;
+}
+
+function b64aBytes(b64) {
+  const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+}
+
+async function activarPush() {
+  const msg = $('rec-mensaje');
+  try {
+    const permiso = await Notification.requestPermission();
+    if (permiso !== 'granted') throw new Error('No diste permiso para las notificaciones.');
+    const reg = (await navigator.serviceWorker.getRegistration()) || (await registrarSW());
+    await navigator.serviceWorker.ready;
+    const cfg = await almacen.avisosConfig();
+    const sus = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aBytes(cfg.vapidPublica) });
+    const r = await almacen.suscribir(sus.toJSON(), navigator.userAgent);
+    msg.textContent = '✅ Notificaciones activadas en este dispositivo.';
+    await estadoPush({ dispositivos: r.dispositivos });
+  } catch (e) {
+    msg.textContent = `No se pudieron activar: ${e.message}`;
+  }
+}
+
+async function desactivarPush() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sus = await reg?.pushManager.getSubscription();
+  if (sus) {
+    const r = await almacen.desuscribir(sus.endpoint);
+    await sus.unsubscribe();
+    await estadoPush({ dispositivos: r.dispositivos });
+  }
+}
+
+async function pintarHoyRecordatorio() {
+  const cont = $('rec-hoy');
+  cont.replaceChildren();
+  const hoy = claveFecha();
+  if (!almacen.servidor || !enProyecto(hoy) || proyecto.cerrado) return;
+  const { hora: pos } = await almacen.posponerInfo(proyecto.id, hoy).catch(() => ({ hora: '' }));
+  const h = horaDelDia(proyecto, hoy, pos);
+  const t = document.createElement('span');
+  t.textContent = h ? `Hoy te aviso a las ${h}${pos && pos !== '-' ? ' (pospuesto)' : ''}.` : 'Hoy no hay aviso.';
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-mini', textContent: '⏰ Posponer hoy' });
+  b.onclick = () => { $('dlg-recordatorios').close(); abrirPosponer(proyecto.id, hoy); };
+  cont.append(t, b);
+}
+
+async function abrirRecordatorios() {
+  const rec = proyecto.recordatorios || {};
+  $('rec-proyecto').textContent = proyecto.nombre;
+  $('rec-mensaje').textContent = '';
+  const semana = $('rec-semana');
+  semana.replaceChildren(...DIAS_SEMANA.map(([n, nombre]) => {
+    const l = document.createElement('label');
+    l.append(nombre, Object.assign(document.createElement('input'), { type: 'time', value: rec.semana?.[n] || '', name: `dia${n}` }));
+    return l;
+  }));
+  $('rec-especiales').replaceChildren();
+  Object.entries(rec.especiales || {}).sort().forEach(([f, h]) => filaEspecial(f, h));
+  $('rec-local').hidden = Boolean(almacen.servidor);
+  $('rec-canales').hidden = !almacen.servidor;
+  $('dlg-recordatorios').returnValue = '';
+  $('dlg-recordatorios').showModal();
+  if (almacen.servidor) {
+    const cfg = await almacen.avisosConfig();
+    $('rec-email').value = cfg.email || '';
+    $('rec-usar-email').checked = cfg.usarEmail !== false;
+    $('rec-usar-push').checked = cfg.usarPush !== false;
+    $('rec-cron').textContent = cfg.cronVisto
+      ? `Última revisión automática: ${new Date(cfg.cronVisto).toLocaleString('es')}.`
+      : '⚠️ Falta activar la revisión automática (cron) en Hostinger; sin ella no salen los avisos programados.';
+    await estadoPush(cfg);
+    await pintarHoyRecordatorio();
+  }
+}
+
+async function guardarRecordatorios() {
+  const semana = {};
+  for (const [n] of DIAS_SEMANA) semana[n] = $('form-recordatorios').elements[`dia${n}`].value;
+  const especiales = {};
+  for (const fila of $('rec-especiales').querySelectorAll('.fila')) {
+    const f = fila.querySelector('.esp-fecha').value;
+    if (f) especiales[f] = fila.querySelector('.esp-hora').value;
+  }
+  await guardarProyecto({ ...proyecto, recordatorios: { semana, especiales } });
+  if (almacen.servidor) {
+    await almacen.guardarAvisosConfig({
+      email: $('rec-email').value.trim(),
+      usarEmail: $('rec-usar-email').checked,
+      usarPush: $('rec-usar-push').checked,
+    });
+  }
+}
+
+let posponerDe = null;
+async function abrirPosponer(pid, fecha) {
+  const p = proyectoPorId(pid);
+  if (!p || !almacen.servidor) return;
+  posponerDe = { pid, fecha };
+  $('pos-proyecto').textContent = p.nombre;
+  $('pos-fecha').textContent = fechaLarga(fecha);
+  const { hora: pos } = await almacen.posponerInfo(pid, fecha).catch(() => ({ hora: '' }));
+  const h = horaDelDia(p, fecha, pos);
+  $('pos-actual').textContent = h ? `Aviso actual: ${h}.` : 'Ahora mismo no hay aviso para este día.';
+  const d = new Date(reloj.ahora() + 3600000);
+  $('pos-hora').value = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  $('dlg-posponer').returnValue = '';
+  $('dlg-posponer').showModal();
+}
+
+function conectarRecordatorios() {
+  $('btn-recordatorios').onclick = abrirRecordatorios;
+  $('rec-agregar').onclick = () => filaEspecial();
+  $('rec-copiar').onclick = () => {
+    const f = $('form-recordatorios').elements;
+    for (const [n] of DIAS_SEMANA) f[`dia${n}`].value = f.dia1.value;
+  };
+  $('rec-activar-push').onclick = activarPush;
+  $('rec-desactivar-push').onclick = desactivarPush;
+  $('rec-probar').onclick = async () => {
+    await guardarRecordatorios();
+    $('rec-mensaje').textContent = 'Enviando…';
+    try {
+      const r = await almacen.probarAviso(proyecto.id);
+      $('rec-mensaje').textContent = `Aviso de prueba enviado (${r.resultado}). Revisa tu correo (también la carpeta de spam) y tus notificaciones.`;
+    } catch (e) { $('rec-mensaje').textContent = e.message; }
+  };
+  $('dlg-recordatorios').addEventListener('close', async () => {
+    if ($('dlg-recordatorios').returnValue === 'guardar') await guardarRecordatorios();
+  });
+  for (const b of document.querySelectorAll('#form-posponer [data-minutos]')) {
+    b.onclick = () => {
+      const d = new Date(reloj.ahora() + Number(b.dataset.minutos) * 60000);
+      $('pos-hora').value = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+  }
+  $('dlg-posponer').addEventListener('close', async () => {
+    const v = $('dlg-posponer').returnValue;
+    if (!posponerDe || (v !== 'guardar' && v !== 'ninguno')) return;
+    const hora = v === 'ninguno' ? '-' : $('pos-hora').value;
+    if (!hora) return;
+    await almacen.posponer(posponerDe.pid, posponerDe.fecha, hora);
+    mostrarAvisoOk(hora === '-' ? 'Listo: hoy no te llegarán más avisos de este proyecto.' : `Listo: te aviso a las ${hora}.`);
+  });
+}
+
+function mostrarAvisoOk(texto) {
+  const a = $('aviso-error');
+  a.textContent = texto;
+  a.classList.add('ok');
+  a.hidden = false;
+  setTimeout(() => { a.hidden = true; a.classList.remove('ok'); }, 6000);
+}
+
 // ---------- Arranque ----------
 
 function conectarSimulador() {
@@ -861,6 +1079,12 @@ async function arrancar() {
       if (ev.reason instanceof ErrorSesion) location.reload();
     });
     if (!almacen.estadoInicial.conectado) await pedirAcceso(almacen.estadoInicial);
+    // El servidor necesita saber tu zona horaria y la dirección de la app para los avisos.
+    almacen.guardarAvisosConfig({
+      zona: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      urlApp: location.origin + location.pathname,
+    }).catch(() => {});
+    registrarSW().catch(() => {});
   }
   hoyAnterior = claveFecha();
   proyectos = await almacen.obtenerProyectos();
@@ -879,6 +1103,7 @@ async function arrancar() {
   window.addEventListener('hashchange', async () => { await guardarBitacora(); rutear(); });
   conectarPomodoro();
   conectarAjustes();
+  conectarRecordatorios();
   $('gen-anterior').onclick = () => moverMes(-1);
   $('gen-siguiente').onclick = () => moverMes(1);
   $('gen-hoy').onclick = () => { mesGeneral = null; firmaGeneral = ''; pintarGeneral(); };

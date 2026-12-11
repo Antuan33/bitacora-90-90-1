@@ -3,22 +3,32 @@
 // Las tablas guardan los datos en JSON para que la app pueda crecer sin
 // tener que cambiar la estructura cada vez.
 
+if (!function_exists('responder')) {
+    // Usado cuando bd.php se carga desde el cron (sin la API)
+    function responder($datos, int $codigo = 200): void {
+        fwrite(STDERR, json_encode($datos, JSON_UNESCAPED_UNICODE) . PHP_EOL);
+        exit(1);
+    }
+}
+
 function config(): array {
     static $c = null;
     if ($c !== null) return $c;
     // Se busca la configuración fuera de la carpeta de la app, para que las
     // actualizaciones automáticas desde GitHub nunca la borren ni la reemplacen.
     $raiz = rtrim($_SERVER['DOCUMENT_ROOT'] ?? '', '/');
-    $candidatos = [
-        dirname($raiz) . '/bitacora-config.php', // junto a public_html (lo más seguro)
-        $raiz . '/bitacora-config.php',          // dentro de public_html
-        __DIR__ . '/config.php',                 // dentro de la app (pruebas)
-    ];
+    $candidatos = [];
+    if ($raiz !== '') {
+        $candidatos[] = dirname($raiz) . '/bitacora-config.php'; // junto a public_html (lo más seguro)
+        $candidatos[] = $raiz . '/bitacora-config.php';          // dentro de public_html
+    }
+    // Desde el cron (sin servidor web): la app está en public_html/bitacora/api
+    $candidatos[] = dirname(__DIR__, 2) . '/bitacora-config.php';
+    $candidatos[] = dirname(__DIR__, 3) . '/bitacora-config.php';
+    $candidatos[] = __DIR__ . '/config.php';                     // pruebas
     $archivo = null;
     foreach ($candidatos as $ruta) {
-        if ($raiz !== '' || $ruta === __DIR__ . '/config.php') {
-            if (is_file($ruta)) { $archivo = $ruta; break; }
-        }
+        if (is_file($ruta)) { $archivo = $ruta; break; }
     }
     if ($archivo === null) {
         responder(['error' => 'Falta el archivo bitacora-config.php con los datos de la base de datos (ver INSTALAR-HOSTINGER.md).'], 500);
@@ -83,4 +93,9 @@ function guardarAjuste(string $clave, $valor): void {
     }
     bd()->prepare('REPLACE INTO ajustes (clave, valor) VALUES (?, ?)')
         ->execute([$clave, json_encode($valor, JSON_UNESCAPED_UNICODE)]);
+}
+
+function listaProyectos(): array {
+    $filas = bd()->query('SELECT datos FROM proyectos ORDER BY orden, id')->fetchAll();
+    return array_map(fn($f) => json_decode($f['datos'], true), $filas);
 }

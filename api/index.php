@@ -13,6 +13,7 @@ function responder($datos, int $codigo = 200): void {
 }
 
 require __DIR__ . '/bd.php';
+require __DIR__ . '/avisos.php';
 
 // ---------- Sesión ----------
 $minutos = (int)(config()['sesion_minutos'] ?? 43200);
@@ -44,11 +45,6 @@ function exigirPost(): void { if ($_SERVER['REQUEST_METHOD'] !== 'POST') respond
 
 function validarClaveNueva(string $c): void {
     if (mb_strlen($c) < 8) responder(['error' => 'La contraseña debe tener al menos 8 caracteres.'], 400);
-}
-
-function listaProyectos(): array {
-    $filas = bd()->query('SELECT datos FROM proyectos ORDER BY orden, id')->fetchAll();
-    return array_map(fn($f) => json_decode($f['datos'], true), $filas);
 }
 
 function guardarListaProyectos(array $lista): void {
@@ -192,6 +188,84 @@ switch ($accion) {
         }
         guardarAjuste('activo', $proyectos[0]['id'] ?? null);
         responder(['ok' => true]);
+
+    // ----- Recordatorios -----
+    case 'avisosConfig':
+        exigirSesion();
+        if ($metodo === 'POST') {
+            $actual = leerAjuste('avisos') ?: [];
+            foreach (['email', 'usarEmail', 'usarPush'] as $k) {
+                if (array_key_exists($k, $cuerpo)) $actual[$k] = $cuerpo[$k];
+            }
+            if (isset($actual['email']) && $actual['email'] !== '' && !filter_var($actual['email'], FILTER_VALIDATE_EMAIL)) {
+                responder(['error' => 'El email no es válido.'], 400);
+            }
+            guardarAjuste('avisos', $actual);
+            if (!empty($cuerpo['zona'])) { try { new DateTimeZone($cuerpo['zona']); guardarAjuste('zona', $cuerpo['zona']); } catch (Exception $e) {} }
+            if (!empty($cuerpo['urlApp']) && preg_match('#^https?://#', $cuerpo['urlApp'])) guardarAjuste('url_app', $cuerpo['urlApp']);
+            responder(['ok' => true]);
+        }
+        $a = leerAjuste('avisos') ?: [];
+        responder([
+            'email' => $a['email'] ?? '',
+            'usarEmail' => $a['usarEmail'] ?? true,
+            'usarPush' => $a['usarPush'] ?? true,
+            'zona' => zonaHoraria()->getName(),
+            'vapidPublica' => clavesVapid()['publica'],
+            'dispositivos' => count(leerAjuste('suscripciones') ?: []),
+            'cronVisto' => leerAjuste('cron_visto'),
+        ]);
+
+    case 'suscribir':
+        exigirPost(); exigirSesion();
+        $sus = $cuerpo['suscripcion'] ?? null;
+        if (!is_array($sus) || empty($sus['endpoint']) || !preg_match('#^https://#', $sus['endpoint'])) responder(['error' => 'Suscripción no válida.'], 400);
+        $subs = array_values(array_filter(leerAjuste('suscripciones') ?: [], fn($x) => $x['endpoint'] !== $sus['endpoint']));
+        $subs[] = ['endpoint' => $sus['endpoint'], 'creado' => date('c'), 'equipo' => substr((string)($cuerpo['equipo'] ?? ''), 0, 120)];
+        guardarAjuste('suscripciones', $subs);
+        responder(['ok' => true, 'dispositivos' => count($subs)]);
+
+    case 'desuscribir':
+        exigirPost(); exigirSesion();
+        $ep = (string)($cuerpo['endpoint'] ?? '');
+        $subs = array_values(array_filter(leerAjuste('suscripciones') ?: [], fn($x) => $x['endpoint'] !== $ep));
+        guardarAjuste('suscripciones', $subs);
+        responder(['ok' => true, 'dispositivos' => count($subs)]);
+
+    case 'avisoPendiente': // lo pide el teléfono al recibir una notificación
+        exigirSesion();
+        responder(leerAjuste('ultimoAviso') ?: ['titulo' => 'Bitácora 90-90-1', 'cuerpo' => 'Tienes un recordatorio.']);
+
+    case 'posponer':
+        exigirSesion();
+        $pid = (string)($cuerpo['pid'] ?? $_GET['pid'] ?? '');
+        $fecha = (string)($cuerpo['fecha'] ?? $_GET['fecha'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) responder(['error' => 'Fecha no válida.'], 400);
+        $pos = leerAjuste('pospuestos') ?: [];
+        $clave = "$pid|$fecha";
+        if ($metodo === 'POST') {
+            $hora = (string)($cuerpo['hora'] ?? '');
+            if (isset($cuerpo['minutos'])) { // desde la notificación: "en X minutos"
+                $hora = (new DateTime('now', zonaHoraria()))->modify('+' . (int)$cuerpo['minutos'] . ' minutes')->format('H:i');
+            }
+            if ($hora === '') unset($pos[$clave]);
+            elseif ($hora === '-' || preg_match('/^\d{2}:\d{2}$/', $hora)) $pos[$clave] = $hora;
+            else responder(['error' => 'Hora no válida.'], 400);
+            guardarAjuste('pospuestos', $pos);
+            responder(['ok' => true, 'hora' => $pos[$clave] ?? '']);
+        }
+        responder(['hora' => $pos[$clave] ?? '']);
+
+    case 'probarAviso':
+        exigirPost(); exigirSesion();
+        $res = enviarAviso([
+            'titulo' => 'Prueba de recordatorio',
+            'cuerpo' => 'Si ves esto, los recordatorios de tu bitácora funcionan. 🎉',
+            'pid' => (string)($cuerpo['pid'] ?? ''),
+            'fecha' => (new DateTime('now', zonaHoraria()))->format('Y-m-d'),
+            'hora' => (new DateTime('now', zonaHoraria()))->format('H:i'),
+        ]);
+        responder(['ok' => true, 'resultado' => $res]);
 
     case 'borrarTodo':
         exigirPost(); exigirSesion();

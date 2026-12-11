@@ -29,7 +29,7 @@ h1, h2, h3 { margin: 0; }
 .aviso-prueba { background: #fff3bf; color: #5c4400; text-align: center; padding: .5rem; font-size: .9rem; }
 .aviso-prueba { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: center; align-items: center; }
 .simulador { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
-.btn-mini { padding: .2rem .55rem; font-size: .8rem; border-color: #d8c27a; background: #fffbe6; }
+.aviso-prueba .btn-mini { padding: .2rem .55rem; font-size: .8rem; border-color: #d8c27a; background: #fffbe6; }
 .aviso-prueba a { color: inherit; font-weight: 600; margin-left: .5rem; }
 
 .cabecera {
@@ -242,3 +242,23 @@ h1, h2, h3 { margin: 0; }
 /* Servidor */
 .aviso-error { background: var(--rojo-fondo); color: #8a1c1c; text-align: center; padding: .5rem; font-size: .9rem; }
 .error { color: var(--rojo); margin: 0; font-size: .9rem; }
+
+/* Recordatorios */
+.dialogo-ancho { max-width: 560px; }
+.dialogo h3 { margin: .5rem 0 0; }
+.rec-semana { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .4rem .75rem; }
+.rec-semana label, .rec-especiales .fila { flex-direction: row !important; align-items: center; justify-content: space-between; gap: .5rem; }
+.rec-semana input, .rec-especiales input { padding: .4rem .5rem; }
+.rec-especiales { display: flex; flex-direction: column; gap: .4rem; }
+.rec-especiales .fila { display: flex; }
+.rec-especiales .fila input[type=date] { flex: 1; }
+.rec-hoy { background: var(--hoy-fondo); border-radius: 8px; padding: .6rem .75rem; font-size: .9rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.rec-hoy:empty { display: none; }
+.fila-check { flex-direction: row !important; align-items: center; gap: .5rem !important; }
+.aviso-suave { background: #fff3bf; color: #5c4400; border-radius: 8px; padding: .6rem .75rem; font-size: .9rem; margin: 0; }
+.btn-mini { padding: .3rem .65rem; font-size: .85rem; }
+.aviso-error.ok { background: var(--verde-fondo); color: #155f35; }
+.rec-semana { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.rec-semana label { display: flex; font-weight: 500; }
+.rec-semana input { width: 130px; }
+.dialogo { max-height: 92vh; overflow-y: auto; }

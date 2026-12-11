@@ -172,6 +172,15 @@ export class AlmacenServidor {
   }
   async importar(datos) { await this._pedir('importar', { datos: normalizarCopia(datos) }); }
   async borrarTodo() { await this._pedir('borrarTodo', { datos: {} }); }
+
+  // Recordatorios (solo en el servidor)
+  avisosConfig() { return this._pedir('avisosConfig'); }
+  guardarAvisosConfig(datos) { return this._pedir('avisosConfig', { datos }); }
+  suscribir(suscripcion, equipo) { return this._pedir('suscribir', { datos: { suscripcion, equipo } }); }
+  desuscribir(endpoint) { return this._pedir('desuscribir', { datos: { endpoint } }); }
+  posponerInfo(pid, fecha) { return this._pedir('posponer', { query: `&pid=${encodeURIComponent(pid)}&fecha=${fecha}` }); }
+  posponer(pid, fecha, hora) { return this._pedir('posponer', { datos: { pid, fecha, hora } }); }
+  probarAviso(pid) { return this._pedir('probarAviso', { datos: { pid } }); }
 }
 
 // Punto único donde se elige el almacén:
