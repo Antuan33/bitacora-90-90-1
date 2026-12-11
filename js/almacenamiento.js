@@ -181,6 +181,9 @@ export class AlmacenServidor {
   posponerInfo(pid, fecha) { return this._pedir('posponer', { query: `&pid=${encodeURIComponent(pid)}&fecha=${fecha}` }); }
   posponer(pid, fecha, hora) { return this._pedir('posponer', { datos: { pid, fecha, hora } }); }
   probarAviso(pid) { return this._pedir('probarAviso', { datos: { pid } }); }
+  copiaConfig() { return this._pedir('copiaConfig'); }
+  guardarCopiaConfig(datos) { return this._pedir('copiaConfig', { datos }); }
+  enviarCopia() { return this._pedir('enviarCopia', { datos: {} }); }
 }
 
 // Punto único donde se elige el almacén:

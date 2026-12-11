@@ -154,6 +154,7 @@ function rutear() {
   if (!proyectos.length || h === '#/nuevo') vista = 'nuevo';
   else if (h === '#/proyectos') vista = 'proyectos';
   else if (h === '#/general') vista = 'general';
+  else if (h === '#/semana') vista = 'semana';
   else if (m && enProyecto(m[1])) vista = 'dia';
   else vista = 'calendario';
 
@@ -175,11 +176,13 @@ function rutear() {
   $('vista-dia').hidden = vista !== 'dia';
   $('vista-proyectos').hidden = vista !== 'proyectos';
   $('vista-general').hidden = vista !== 'general';
+  $('vista-semana').hidden = vista !== 'semana';
   fechaAbierta = vista === 'dia' ? m[1] : null;
   if (vista === 'dia') { pintarBitacora(); window.scrollTo({ top: 0 }); }
   if (vista === 'calendario') { firmaCalendario = ''; pintarCalendario(); }
   if (vista === 'proyectos') { firmaProyectos = ''; pintarProyectos(); }
   if (vista === 'general') { firmaGeneral = ''; pintarGeneral(); }
+  if (vista === 'semana') { firmaSemana = ''; pintarSemana(); }
   pintarResumen();
 }
 
@@ -260,6 +263,166 @@ function pintarGeneral() {
     }
     celda.append(num, cont);
     cal.appendChild(celda);
+  }
+}
+
+// ---------- Resumen semanal ----------
+
+let firmaSemana = '';
+let semanaDesfase = 0; // 0 = esta semana, -1 = la anterior...
+const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const SVG = 'http://www.w3.org/2000/svg';
+
+function lunesDe(fecha) { return sumarDias(fecha, -diaSemanaLunes(fecha)); }
+
+function mejorRacha(estados) {
+  let mejor = 0, actual = 0;
+  for (const e of estados) { actual = e === 'cumplido' ? actual + 1 : 0; mejor = Math.max(mejor, actual); }
+  return mejor;
+}
+
+// Minutos y estados de un proyecto en los 7 días de la semana.
+function semanaDe(p, lunes, hoy) {
+  const dias = [];
+  for (let i = 0; i < 7; i++) {
+    const f = sumarDias(lunes, i);
+    const activo = enProyecto(f, p) && !(p.cerrado && f > p.cerrado);
+    const est = activo ? estadoDia(f, hoy, p) : null;
+    dias.push({ f, activo, est, seg: activo && f <= hoy ? segundosDia(f, p.id) : 0 });
+  }
+  return dias;
+}
+
+function graficoSemana(p, dias) {
+  const an = 420, al = 180, izq = 4, der = 4, arriba = 24, abajo = 34;
+  const meta = metaMin(p);
+  const maxMin = Math.max(meta * 1.25, ...dias.map((d) => d.seg / 60));
+  const y = (min) => arriba + (al - arriba - abajo) * (1 - min / maxMin);
+  const ancho = (an - izq - der) / 7;
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${an} ${al}`);
+  svg.setAttribute('class', 'sem-grafico');
+  svg.setAttribute('role', 'img');
+  const el = (tag, attrs, texto) => {
+    const n = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (texto !== undefined) n.textContent = texto;
+    svg.appendChild(n);
+    return n;
+  };
+  const base = y(0);
+  el('line', { x1: izq, x2: an - der, y1: base, y2: base, stroke: '#c9ced4', 'stroke-width': 1 });
+  const colores = { cumplido: 'var(--verde)', incumplido: 'var(--rojo)', hoy: 'var(--hoy)' };
+  const nombres = { cumplido: 'Cumplido', incumplido: 'No cumplido', hoy: 'Hoy, en curso', futuro: 'Por venir' };
+  dias.forEach((d, i) => {
+    const cx = izq + ancho * i + ancho / 2;
+    const min = Math.floor(d.seg / 60);
+    const gris = d.activo ? {} : { opacity: 0.45 };
+    el('text', { x: cx, y: al - 18, 'text-anchor': 'middle', ...gris }, DIAS_CORTOS[i]);
+    el('text', { x: cx, y: al - 4, 'text-anchor': 'middle', ...gris }, Number(d.f.slice(8)));
+    if (!d.activo) return;
+    if (d.est === 'futuro') return;
+    const bw = Math.min(36, ancho - 16);
+    const h = Math.max(base - y(min), min > 0 ? 3 : 0);
+    if (h > 0) {
+      const r = Math.min(4, h);
+      // Barra con las esquinas de arriba redondeadas, apoyada en la base
+      const x0 = cx - bw / 2, y0 = base - h;
+      el('path', {
+        class: 'barra',
+        fill: colores[d.est],
+        d: `M${x0},${base} V${y0 + r} Q${x0},${y0} ${x0 + r},${y0} H${x0 + bw - r} Q${x0 + bw},${y0} ${x0 + bw},${y0 + r} V${base} Z`,
+      });
+    }
+    // Zona clicable más grande que la barra, con su descripción
+    const zona = el('rect', { x: cx - ancho / 2, y: arriba - 18, width: ancho, height: base - arriba + 18, fill: 'transparent', class: 'barra' });
+    const t = document.createElementNS(SVG, 'title');
+    t.textContent = `${fechaLarga(d.f)} · ${min} de ${meta} min · ${nombres[d.est]}`;
+    zona.appendChild(t);
+    zona.addEventListener('click', async () => { await seleccionarProyecto(p.id); location.hash = `#/dia/${d.f}`; });
+    el('text', { x: cx, y: base - h - 6, 'text-anchor': 'middle', class: 'valor' }, String(min));
+  });
+  const ym = y(meta);
+  el('line', { x1: izq, x2: an - der, y1: ym, y2: ym, stroke: '#8a939d', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
+  el('text', { x: an - der, y: ym - 5, 'text-anchor': 'end' }, `meta ${meta} min`);
+  return svg;
+}
+
+function pintarSemana() {
+  const hoy = claveFecha();
+  const lunes = sumarDias(lunesDe(hoy), semanaDesfase * 7);
+  const domingo = sumarDias(lunes, 6);
+  const lista = proyectos.filter((p) => p.inicio <= domingo && fechaFin(p) >= lunes && !(p.cerrado && p.cerrado < lunes));
+  const datos = lista.map((p) => [p, semanaDe(p, lunes, hoy), resumen(p)]);
+  const firma = hoy + lunes + JSON.stringify(datos.map(([p, d]) => [p.id, p.nombre, metaMin(p), d.map((x) => [x.est, Math.floor(x.seg / 60)])]));
+  if (firma === firmaSemana) return;
+  firmaSemana = firma;
+
+  const mismoMes = lunes.slice(0, 7) === domingo.slice(0, 7);
+  $('sem-titulo').textContent = `${mismoMes ? Number(lunes.slice(8)) : fechaCorta(lunes)} al ${fechaCorta(domingo)} ${domingo.slice(0, 4)}`;
+  $('sem-siguiente').disabled = semanaDesfase >= 0;
+
+  // Totales de la semana (todos los proyectos) y comparación con la anterior
+  const lunesAnt = sumarDias(lunes, -7);
+  let totalSeg = 0, cumplidos = 0, conMeta = 0, totalAnt = 0;
+  for (const [, dias] of datos) {
+    for (const d of dias) {
+      totalSeg += d.seg;
+      if (d.est === 'cumplido' || d.est === 'incumplido') conMeta++; // hoy cuenta solo si ya se cumplió
+      if (d.est === 'cumplido') cumplidos++;
+    }
+  }
+  for (const p of proyectos) for (const d of semanaDe(p, lunesAnt, hoy)) totalAnt += d.seg;
+  const dif = Math.floor(totalSeg / 60) - Math.floor(totalAnt / 60);
+  const mejorActual = datos.reduce((m, [, , r]) => Math.max(m, r.racha), 0);
+  const tot = $('sem-totales');
+  tot.replaceChildren();
+  const dato = (valor, etiqueta, clase = '') => {
+    const d = document.createElement('div');
+    d.className = 'dato ' + clase;
+    const v = document.createElement('span'); v.className = 'valor'; v.textContent = valor;
+    const e = document.createElement('span'); e.className = 'etiqueta'; e.textContent = etiqueta;
+    d.append(v, e);
+    tot.appendChild(d);
+  };
+  dato(formatoDuracion(totalSeg), 'Tiempo en la semana');
+  dato(`${cumplidos} de ${conMeta}`, 'Días cumplidos', 'verde');
+  dato(dif === 0 ? 'igual' : `${dif > 0 ? '+' : '−'}${formatoDuracion(Math.abs(dif) * 60)}`, 'Contra la semana anterior');
+  dato(`${mejorActual} ${mejorActual === 1 ? 'día' : 'días'}`, 'Mejor racha actual');
+
+  const cont = $('sem-proyectos');
+  cont.replaceChildren();
+  if (!datos.length) {
+    const v = document.createElement('p'); v.className = 'lista-vacia'; v.textContent = 'Ningún proyecto tiene días en esta semana.';
+    cont.appendChild(v);
+    return;
+  }
+  for (const [p, dias, r] of datos) {
+    const t = document.createElement('article');
+    t.className = 'tarjeta sem-proy';
+    const h = document.createElement('h3'); h.textContent = p.nombre;
+    const sub = document.createElement('div'); sub.className = 'sem-sub';
+    sub.textContent = `${p.ejecutor} · Meta ${metaMin(p)} min al día${terminado(p, hoy) ? ' · Terminado' : ''}`;
+    const semSeg = dias.reduce((a, d) => a + d.seg, 0);
+    const semOk = dias.filter((d) => d.est === 'cumplido').length;
+    const semCon = dias.filter((d) => d.activo && (d.est === 'cumplido' || d.est === 'incumplido')).length;
+    const cifras = document.createElement('div'); cifras.className = 'sem-cifras';
+    const cifra = (b, texto) => { const s = document.createElement('span'); const n = document.createElement('b'); n.textContent = b; s.append(n, ' ' + texto); cifras.appendChild(s); };
+    cifra(formatoDuracion(semSeg), 'esta semana');
+    cifra(`${semOk}/${semCon}`, 'días cumplidos');
+    cifra(String(r.racha), `${r.racha === 1 ? 'día' : 'días'} de racha`);
+    cifra(String(mejorRacha(r.estados)), 'mejor racha');
+    const av = document.createElement('div'); av.className = 'sem-avance';
+    const pct = (n) => `${(n / DURACION_PROYECTO) * 100}%`;
+    av.textContent = `Avance del proyecto: ${r.cumplidos} de ${DURACION_PROYECTO} días cumplidos · ${r.incumplidos} no cumplidos · ${formatoDuracion(r.total)} en total`;
+    const pista = document.createElement('div'); pista.className = 'pista';
+    pista.title = `${r.cumplidos} cumplidos, ${r.incumplidos} no cumplidos, ${DURACION_PROYECTO - r.cumplidos - r.incumplidos} por delante`;
+    const v = document.createElement('i'); v.className = 'v'; v.style.width = pct(r.cumplidos);
+    const rr = document.createElement('i'); rr.className = 'r'; rr.style.width = pct(r.incumplidos);
+    pista.append(v, rr);
+    av.appendChild(pista);
+    t.append(h, sub, cifras, graficoSemana(p, dias), av);
+    cont.appendChild(t);
   }
 }
 
@@ -655,6 +818,7 @@ function tic() {
   else if (vista === 'calendario') pintarCalendario();
   else if (vista === 'proyectos') pintarProyectos();
   else if (vista === 'general') pintarGeneral();
+  else if (vista === 'semana') pintarSemana();
 }
 
 // ---------- Ajustes y copias ----------
@@ -721,6 +885,29 @@ async function eliminarProyecto(p) {
   return true;
 }
 
+const NOMBRES_DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+async function pintarCopiaAuto(mensaje = '') {
+  const est = $('copia-estado');
+  try {
+    const c = await almacen.copiaConfig();
+    $('copia-activa').checked = c.activa;
+    $('copia-dia').value = String(c.dia);
+    $('copia-hora').value = c.hora;
+    const partes = [];
+    if (mensaje) partes.push(mensaje);
+    if (!c.email) partes.push('Falta tu email: agrégalo en 🔔 Recordatorios.');
+    else if (c.activa) partes.push(`Se envía cada ${NOMBRES_DIA[c.dia]} a las ${c.hora} a tu email de recordatorios, con el archivo de copia adjunto.`);
+    else partes.push('La copia automática está apagada.');
+    if (c.ultima) {
+      const cuando = new Date(c.ultima.cuando).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' });
+      partes.push(c.ultima.ok ? `Última copia enviada: ${cuando}.` : `El último envío (${cuando}) falló: ${c.ultima.error}`);
+    }
+    if (!c.cronVisto) partes.push('Ojo: la tarea programada (cron) aún no ha corrido.');
+    est.textContent = partes.join(' ');
+  } catch (e) { est.textContent = e.message; }
+}
+
 function conectarAjustes() {
   const dlg = $('dlg-ajustes');
   const form = $('form-ajustes');
@@ -731,6 +918,7 @@ function conectarAjustes() {
     form.inicio.value = proyecto.inicio;
     form.metaMin.value = String(metaMin());
     pintarEstadoAjustes();
+    if (almacen.servidor) pintarCopiaAuto();
     dlg.returnValue = '';
     dlg.showModal();
   };
@@ -766,6 +954,23 @@ function conectarAjustes() {
     if (await eliminarProyecto(proyecto)) dlg.close();
   };
   if (almacen.servidor) {
+    $('copia-auto').hidden = false;
+    $('copia-guardar').onclick = async () => {
+      try {
+        await almacen.guardarCopiaConfig({ activa: $('copia-activa').checked, dia: Number($('copia-dia').value), hora: $('copia-hora').value || '08:00' });
+        await pintarCopiaAuto('Guardado.');
+      } catch (e) { $('copia-estado').textContent = e.message; }
+    };
+    $('copia-ahora').onclick = async () => {
+      const b = $('copia-ahora');
+      b.disabled = true;
+      $('copia-estado').textContent = 'Enviando…';
+      try {
+        const r = await almacen.enviarCopia();
+        await pintarCopiaAuto(`Copia enviada (${r.kb} KB). Revisa tu correo, y la carpeta de spam la primera vez.`);
+      } catch (e) { $('copia-estado').textContent = `No se pudo enviar: ${e.message}`; }
+      b.disabled = false;
+    };
     $('ajustes-servidor').hidden = false;
     $('ayuda-copia').textContent = 'Tus datos están guardados en tu servidor. Igual conviene descargar una copia de vez en cuando.';
     $('btn-salir').onclick = async () => { await almacen.salir(); location.hash = ''; location.reload(); };
@@ -1110,6 +1315,9 @@ async function arrancar() {
   $('gen-anterior').onclick = () => moverMes(-1);
   $('gen-siguiente').onclick = () => moverMes(1);
   $('gen-hoy').onclick = () => { mesGeneral = null; firmaGeneral = ''; pintarGeneral(); };
+  $('sem-anterior').onclick = () => { semanaDesfase--; pintarSemana(); };
+  $('sem-siguiente').onclick = () => { if (semanaDesfase < 0) semanaDesfase++; pintarSemana(); };
+  $('sem-hoy').onclick = () => { semanaDesfase = 0; pintarSemana(); };
   $('sel-proyecto').onchange = async (ev) => {
     await guardarBitacora();
     await seleccionarProyecto(ev.target.value);

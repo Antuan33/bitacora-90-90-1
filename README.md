@@ -14,7 +14,8 @@ Bitácora calendarizada para cumplir **un objetivo** en **90 días**, dedicando 
 - **Varios proyectos:** se pueden llevar varios proyectos a la vez, cada uno con su calendario de 90 días, su bitácora y su meta de 90 minutos. Se eligen por nombre en la cabecera; la pantalla *Proyectos* separa los activos de los terminados. El Pomodoro registra el tiempo en el proyecto elegido al iniciar el bloque. Un proyecto se puede marcar como terminado antes de tiempo (sus bitácoras quedan para consulta) o eliminarse con todas sus bitácoras.
 - **Calendario general:** vista mensual que junta todos los proyectos; cada día muestra un punto por proyecto (verde cumplido, rojo no cumplido) con sus siglas. Tocar un punto abre la bitácora de ese proyecto y día.
 - **Recordatorios** (versión con servidor): hora por día de la semana y fechas especiales por proyecto, por email y notificación push. Si la meta del día ya está cumplida no se envía nada; si va a medias, avisa cuántos minutos faltan. Cada aviso trae **Posponer** (solo ese día). Los envía `api/cron.php` cada 5 minutos.
-- **Copia de seguridad:** en Ajustes se puede descargar e importar una copia en JSON.
+- **Resumen semanal:** la pantalla *📊 Semana* muestra, de lunes a domingo, el tiempo total, los días cumplidos, la comparación con la semana anterior y, por proyecto, un gráfico de barras con los minutos de cada día contra la meta, la racha actual, la mejor racha y el avance de los 90 días. Se puede navegar a semanas anteriores.
+- **Copia de seguridad:** en Ajustes se puede descargar e importar una copia en JSON. En la versión con servidor, además, el cron envía cada semana (por defecto el lunes a las 08:00; se cambia en Ajustes) un email con el resumen de los últimos 7 días y la copia adjunta, al mismo email de los recordatorios.
 
 ## Estructura
 

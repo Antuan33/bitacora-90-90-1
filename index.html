@@ -39,6 +39,7 @@
         <select id="sel-proyecto" title="Cambiar de proyecto"></select>
       </label>
       <a class="btn btn-fantasma" href="#/general">🗓 General</a>
+      <a class="btn btn-fantasma" href="#/semana">📊 Semana</a>
       <a class="btn btn-fantasma" href="#/proyectos">📁 Proyectos</a>
       <button id="btn-recordatorios" class="btn btn-fantasma">🔔 Recordatorios</button>
       <button id="btn-ajustes" class="btn btn-fantasma">⚙️ Ajustes</button>
@@ -182,6 +183,21 @@
         <p class="ayuda">Cada punto es un proyecto ese día. Toca un punto para abrir su bitácora.</p>
       </section>
 
+      <section id="vista-semana" hidden>
+        <div class="vista-cab">
+          <h2>Resumen semanal</h2>
+          <div class="nav-mes">
+            <button id="sem-anterior" class="btn btn-fantasma" type="button" title="Semana anterior">‹</button>
+            <strong id="sem-titulo" class="gen-mes"></strong>
+            <button id="sem-siguiente" class="btn btn-fantasma" type="button" title="Semana siguiente">›</button>
+            <button id="sem-hoy" class="btn btn-fantasma" type="button">Esta semana</button>
+          </div>
+        </div>
+        <div id="sem-totales" class="sem-totales"></div>
+        <div id="sem-proyectos" class="sem-proyectos"></div>
+        <p class="ayuda">Cada barra son los minutos de ese día; la línea punteada es tu meta diaria. Verde = cumplido, rojo = no cumplido. Toca una barra para abrir la bitácora de ese día.</p>
+      </section>
+
       <section id="vista-proyectos" hidden>
         <div class="vista-cab">
           <h2>Mis proyectos</h2>
@@ -262,6 +278,22 @@
       <div class="fila-botones">
         <button type="button" id="btn-exportar" class="btn">⬇ Descargar copia</button>
         <label class="btn">⬆ Importar copia<input id="importar-ajustes" type="file" accept="application/json,.json" hidden></label>
+      </div>
+      <div id="copia-auto" hidden>
+        <h3>Copia automática por email</h3>
+        <label class="fila-check"><input type="checkbox" id="copia-activa"> Enviarme cada semana una copia de todos mis proyectos y el resumen de la semana</label>
+        <div class="fila-copia">
+          <label>Día <select id="copia-dia">
+            <option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option>
+            <option value="5">Viernes</option><option value="6">Sábado</option><option value="0">Domingo</option>
+          </select></label>
+          <label>Hora <input type="time" id="copia-hora"></label>
+        </div>
+        <p id="copia-estado" class="ayuda"></p>
+        <div class="fila-botones">
+          <button type="button" id="copia-guardar" class="btn">Guardar</button>
+          <button type="button" id="copia-ahora" class="btn btn-fantasma">Enviar una copia ahora</button>
+        </div>
       </div>
       <div id="ajustes-servidor" hidden>
         <hr>

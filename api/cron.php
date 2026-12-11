@@ -7,3 +7,5 @@ require __DIR__ . '/bd.php';
 require __DIR__ . '/avisos.php';
 guardarAjuste('cron_visto', date('c'));
 foreach (revisarAvisos() as $linea) echo date('Y-m-d H:i') . ' ' . $linea . PHP_EOL;
+$copia = revisarCopiaSemanal();
+if ($copia) echo date('Y-m-d H:i') . ' ' . $copia . PHP_EOL;

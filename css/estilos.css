@@ -262,3 +262,25 @@ h1, h2, h3 { margin: 0; }
 .rec-semana label { display: flex; font-weight: 500; }
 .rec-semana input { width: 130px; }
 .dialogo { max-height: 92vh; overflow-y: auto; }
+
+/* Resumen semanal */
+.sem-totales { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
+.sem-totales .dato { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); padding: .75rem 1rem; }
+.sem-proyectos { display: grid; gap: 1rem; }
+.sem-proy h3 { font-size: 1.05rem; }
+.sem-sub { color: var(--suave); font-size: .85rem; margin: .15rem 0 .75rem; }
+.sem-cifras { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; font-size: .9rem; margin-bottom: .5rem; }
+.sem-cifras b { font-size: 1.05rem; }
+.sem-grafico { width: 100%; max-width: 520px; height: auto; display: block; }
+.sem-grafico .barra { cursor: pointer; }
+.sem-grafico .barra:hover { opacity: .8; }
+.sem-grafico text { font: 13px system-ui, sans-serif; fill: var(--suave); }
+#sem-titulo { text-transform: none; }
+.sem-grafico text.valor { fill: var(--texto); font-weight: 600; }
+.sem-avance { margin-top: .75rem; font-size: .85rem; color: var(--suave); }
+.sem-avance .pista { position: relative; height: 10px; background: var(--futuro); border-radius: 99px; overflow: hidden; margin-top: .3rem; display: flex; gap: 2px; }
+.sem-avance .pista i { display: block; height: 100%; }
+.sem-avance .pista i.v { background: var(--verde); } .sem-avance .pista i.r { background: var(--rojo); }
+.fila-copia { display: flex; gap: .75rem; flex-wrap: wrap; }
+.fila-copia label { flex: 1; min-width: 130px; }
+@media (max-width: 860px) { body[data-vista="semana"] .principal { order: -1; } }

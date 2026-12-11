@@ -133,9 +133,6 @@ function enviarAviso(array $aviso): string {
 // ---------------- Email ----------------
 
 function enviarEmail(string $para, array $aviso): bool {
-    $c = config();
-    $remitente = ($c['smtp_usuario'] ?? '') ?: ($c['email_remitente'] ?? ('bitacora@' . (parse_url(urlApp(), PHP_URL_HOST) ?: 'localhost')));
-    $asunto = '🍅 ' . $aviso['titulo'];
     $h = fn($t) => htmlspecialchars((string)$t, ENT_QUOTES, 'UTF-8');
     $html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #eee;border-radius:12px">'
         . '<h2 style="margin:0 0 8px;color:#d9480f">🍅 ' . $h($aviso['titulo']) . '</h2>'
@@ -144,15 +141,33 @@ function enviarEmail(string $para, array $aviso): bool {
         . '<a href="' . $h($aviso['urlPosponer']) . '" style="display:inline-block;margin-left:8px;padding:12px 18px;border-radius:8px;border:1px solid #ccc;color:#333;text-decoration:none">Posponer</a></p>'
         . '<p style="font-size:12px;color:#888">Bitácora 90-90-1 · Recordatorio de las ' . $h($aviso['hora'] ?? '') . '</p></div>';
     $texto = $aviso['titulo'] . "\n\n" . $aviso['cuerpo'] . "\n\nAbrir: " . $aviso['url'] . "\nPosponer: " . $aviso['urlPosponer'];
+    return enviarCorreo($para, '🍅 ' . $aviso['titulo'], $html, $texto);
+}
 
-    $limite = 'b' . bin2hex(random_bytes(8));
-    $cuerpo = "--$limite\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+// Envía un correo HTML + texto, con un archivo adjunto opcional ['nombre', 'tipo', 'datos'].
+function enviarCorreo(string $para, string $asunto, string $html, string $texto, ?array $adjunto = null): bool {
+    $c = config();
+    $remitente = ($c['smtp_usuario'] ?? '') ?: ($c['email_remitente'] ?? ('bitacora@' . (parse_url(urlApp(), PHP_URL_HOST) ?: 'localhost')));
+    $alt = 'a' . bin2hex(random_bytes(8));
+    $partes = "--$alt\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
         . chunk_split(base64_encode($texto))
-        . "--$limite\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
-        . chunk_split(base64_encode($html)) . "--$limite--\r\n";
+        . "--$alt\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+        . chunk_split(base64_encode($html)) . "--$alt--\r\n";
+    if ($adjunto) {
+        $mix = 'm' . bin2hex(random_bytes(8));
+        $nombre = preg_replace('/[^A-Za-z0-9._-]/', '_', $adjunto['nombre']);
+        $cuerpo = "--$mix\r\nContent-Type: multipart/alternative; boundary=\"$alt\"\r\n\r\n" . $partes
+            . "--$mix\r\nContent-Type: {$adjunto['tipo']}; name=\"$nombre\"\r\nContent-Transfer-Encoding: base64\r\n"
+            . "Content-Disposition: attachment; filename=\"$nombre\"\r\n\r\n"
+            . chunk_split(base64_encode($adjunto['datos'])) . "--$mix--\r\n";
+        $tipo = "multipart/mixed; boundary=\"$mix\"";
+    } else {
+        $cuerpo = $partes;
+        $tipo = "multipart/alternative; boundary=\"$alt\"";
+    }
     $asuntoCod = '=?UTF-8?B?' . base64_encode($asunto) . '?=';
     $cabeceras = "From: =?UTF-8?B?" . base64_encode('Bitácora 90-90-1') . "?= <$remitente>\r\n"
-        . "MIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"$limite\"\r\n";
+        . "MIME-Version: 1.0\r\nContent-Type: $tipo\r\n";
 
     $GLOBALS['errorSmtp'] = '';
     if (!empty($c['smtp_host']) && !empty($c['smtp_clave'])) {
@@ -164,6 +179,119 @@ function enviarEmail(string $para, array $aviso): bool {
     }
     guardarAjuste('ultimoEmail', ['ok' => $ok, 'via' => $via, 'error' => $GLOBALS['errorSmtp'] ?? '', 'cuando' => date('c')]);
     return $ok;
+}
+
+// ---------------- Copia semanal por email ----------------
+
+function configCopia(): array {
+    $c = leerAjuste('copia') ?: [];
+    return [
+        'activa' => (bool)($c['activa'] ?? true),
+        'dia' => (int)($c['dia'] ?? 1),          // 0 = domingo ... 6 = sábado
+        'hora' => (string)($c['hora'] ?? '08:00'),
+    ];
+}
+
+// Todos los proyectos y sus días, en el mismo formato que "Descargar copia".
+function exportarDatos(): array {
+    $dias = [];
+    foreach (bd()->query('SELECT proyecto_id, fecha, datos FROM dias')->fetchAll() as $f) {
+        $dias[$f['proyecto_id']][$f['fecha']] = json_decode($f['datos'], true);
+    }
+    return ['version' => 2, 'exportado' => gmdate('c'), 'proyectos' => listaProyectos(), 'dias' => (object)$dias];
+}
+
+// Resumen de los 7 días que terminan ayer, por proyecto.
+function resumenSemana(array $datos, string $hoy): array {
+    $ayer = (new DateTime($hoy))->modify('-1 day')->format('Y-m-d');
+    $desde = (new DateTime($hoy))->modify('-7 days')->format('Y-m-d');
+    $filas = [];
+    foreach ($datos['proyectos'] as $p) {
+        $dias = (array)($datos['dias']->{$p['id']} ?? []);
+        $meta = metaSegundos($p);
+        $seg = fn($f) => (float)($dias[$f]['segundos'] ?? 0);
+        $semana = []; $total = 0; $ok = 0; $con = 0; $hay = false;
+        for ($i = 0; $i < 7; $i++) {
+            $f = (new DateTime($desde))->modify("+$i days")->format('Y-m-d');
+            if (!enRango($p, $f)) { $semana[] = null; continue; }
+            $hay = true; $con++;
+            $s = $seg($f); $total += $s;
+            if ($s >= $meta) $ok++;
+            $semana[] = ['fecha' => $f, 'min' => (int)floor($s / 60), 'ok' => $s >= $meta];
+        }
+        if (!$hay) continue;
+        // Racha hasta ayer y avance del proyecto
+        $racha = 0; $f = $ayer;
+        while (enRango($p, $f) && $seg($f) >= $meta) { $racha++; $f = (new DateTime($f))->modify('-1 day')->format('Y-m-d'); }
+        $cumplidos = 0; $totalProy = 0;
+        foreach ($dias as $fd => $d) {
+            if (!enRango($p, (string)$fd) || $fd > $ayer) continue;
+            $totalProy += (float)($d['segundos'] ?? 0);
+            if ((float)($d['segundos'] ?? 0) >= $meta) $cumplidos++;
+        }
+        $filas[] = ['nombre' => $p['nombre'], 'meta' => $meta / 60, 'semana' => $semana, 'total' => (int)floor($total / 60),
+            'ok' => $ok, 'con' => $con, 'racha' => $racha, 'cumplidos' => $cumplidos, 'totalProy' => (int)floor($totalProy / 60)];
+    }
+    return ['desde' => $desde, 'hasta' => $ayer, 'filas' => $filas];
+}
+
+function horasMin(int $min): string { return $min < 60 ? "$min min" : intdiv($min, 60) . ' h ' . str_pad((string)($min % 60), 2, '0', STR_PAD_LEFT) . ' min'; }
+
+function enviarCopiaSemanal(string $hoy): array {
+    $email = leerAjuste('avisos')['email'] ?? '';
+    if (!$email) return ['ok' => false, 'error' => 'Falta tu email (ponlo en 🔔 Recordatorios).'];
+    $datos = exportarDatos();
+    $r = resumenSemana($datos, $hoy);
+    $h = fn($t) => htmlspecialchars((string)$t, ENT_QUOTES, 'UTF-8');
+    $corta = fn($f) => (new DateTime($f))->format('j') . ' ' . ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][(int)(new DateTime($f))->format('n') - 1];
+    $nd = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    $html = '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #eee;border-radius:12px;color:#333">'
+        . '<h2 style="margin:0 0 4px;color:#d9480f">📊 Tu semana en la bitácora</h2>'
+        . '<p style="margin:0 0 16px;color:#666">Del ' . $h($corta($r['desde'])) . ' al ' . $h($corta($r['hasta'])) . '</p>';
+    $texto = "Tu semana en la bitácora (del {$corta($r['desde'])} al {$corta($r['hasta'])})\n\n";
+    if (!$r['filas']) {
+        $html .= '<p>No hubo proyectos activos esta semana.</p>';
+        $texto .= "No hubo proyectos activos esta semana.\n";
+    }
+    foreach ($r['filas'] as $f) {
+        $html .= '<h3 style="margin:16px 0 4px">' . $h($f['nombre']) . '</h3>'
+            . '<p style="margin:0 0 8px;font-size:14px"><b>' . horasMin($f['total']) . '</b> esta semana · <b>' . $f['ok'] . '/' . $f['con'] . '</b> días cumplidos · racha <b>' . $f['racha'] . '</b> · meta ' . $f['meta'] . ' min</p>'
+            . '<table cellspacing="3" style="border-collapse:separate"><tr>';
+        $lineaTexto = '';
+        foreach ($f['semana'] as $d) {
+            if (!$d) { $html .= '<td style="width:60px;padding:6px;text-align:center;background:#f2f3f5;color:#aaa;border-radius:6px;font-size:12px">—</td>'; continue; }
+            $dia = $nd[(int)(new DateTime($d['fecha']))->format('w')];
+            $html .= '<td style="width:60px;padding:6px;text-align:center;border-radius:6px;font-size:12px;color:#fff;background:' . ($d['ok'] ? '#1f9d55' : '#d43a3a') . '">'
+                . $dia . ' ' . (int)substr($d['fecha'], 8) . '<br><b style="font-size:14px">' . $d['min'] . '</b> min</td>';
+            $lineaTexto .= "$dia {$d['min']}" . ($d['ok'] ? '✓' : '✗') . '  ';
+        }
+        $html .= '</tr></table><p style="margin:6px 0 0;font-size:13px;color:#666">Avance: ' . $f['cumplidos'] . ' de 90 días cumplidos · ' . horasMin($f['totalProy']) . ' en total</p>';
+        $texto .= "{$f['nombre']}: " . horasMin($f['total']) . ", {$f['ok']}/{$f['con']} días cumplidos, racha {$f['racha']}\n  $lineaTexto\n  Avance: {$f['cumplidos']} de 90 días, " . horasMin($f['totalProy']) . " en total\n\n";
+    }
+    $json = json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    $nombre = "bitacora-90-90-1-$hoy.json";
+    $html .= '<hr style="border:none;border-top:1px solid #eee;margin:20px 0">'
+        . '<p style="font-size:13px;color:#666">📎 Adjunto va la copia de seguridad de todos tus proyectos (<b>' . $h($nombre) . '</b>). '
+        . 'Guárdala; si algún día la necesitas, ábrela en <i>⚙️ Ajustes → Importar copia</i>.</p>'
+        . '<p><a href="' . $h(urlApp()) . '#/semana" style="display:inline-block;background:#d9480f;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Ver el resumen en la app</a></p></div>';
+    $texto .= "Adjunto va la copia de seguridad ($nombre). Para recuperarla: Ajustes > Importar copia.\n" . urlApp() . "#/semana\n";
+    $ok = enviarCorreo($email, '📊 Resumen semanal y copia de tu bitácora', $html, $texto,
+        ['nombre' => $nombre, 'tipo' => 'application/json', 'datos' => $json]);
+    $res = ['ok' => $ok, 'cuando' => date('c'), 'kb' => (int)ceil(strlen($json) / 1024), 'error' => $ok ? '' : ($GLOBALS['errorSmtp'] ?: 'No se pudo enviar.')];
+    guardarAjuste('copiaUltima', $res);
+    return $res;
+}
+
+// La llama el cron: envía la copia el día y hora elegidos, una vez por semana.
+function revisarCopiaSemanal(?DateTime $ahora = null): string {
+    $ahora = $ahora ?: new DateTime('now', zonaHoraria());
+    $c = configCopia();
+    if (!$c['activa'] || (int)$ahora->format('w') !== $c['dia'] || $ahora->format('H:i') < $c['hora']) return '';
+    $semana = $ahora->format('o-W');
+    if (leerAjuste('copiaSemana') === $semana) return '';
+    guardarAjuste('copiaSemana', $semana); // un intento por semana; si falla se ve en Ajustes
+    $r = enviarCopiaSemanal($ahora->format('Y-m-d'));
+    return 'copia semanal: ' . ($r['ok'] ? "enviada ({$r['kb']} KB)" : "falló: {$r['error']}");
 }
 
 function smtpEnviar(array $c, string $de, string $para, string $asunto, string $cabeceras, string $cuerpo): bool {

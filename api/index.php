@@ -270,6 +270,31 @@ switch ($accion) {
         ]);
         responder(['ok' => true, 'resultado' => $res]);
 
+    // ----- Copia semanal por email -----
+    case 'copiaConfig':
+        exigirSesion();
+        if ($metodo === 'POST') {
+            $hora = (string)($cuerpo['hora'] ?? '08:00');
+            if (!preg_match('/^\d{2}:\d{2}$/', $hora)) responder(['error' => 'Hora no válida.'], 400);
+            $dia = (int)($cuerpo['dia'] ?? 1);
+            if ($dia < 0 || $dia > 6) responder(['error' => 'Día no válido.'], 400);
+            $antes = configCopia();
+            guardarAjuste('copia', ['activa' => (bool)($cuerpo['activa'] ?? true), 'dia' => $dia, 'hora' => $hora]);
+            // Si cambió el horario, vale enviar esta semana en el nuevo horario
+            if ($antes['dia'] !== $dia || $antes['hora'] !== $hora) guardarAjuste('copiaSemana', null);
+            responder(['ok' => true]);
+        }
+        responder(configCopia() + [
+            'email' => (leerAjuste('avisos')['email'] ?? '') !== '',
+            'ultima' => leerAjuste('copiaUltima'),
+            'cronVisto' => leerAjuste('cron_visto'),
+        ]);
+
+    case 'enviarCopia':
+        exigirPost(); exigirSesion();
+        $r = enviarCopiaSemanal((new DateTime('now', zonaHoraria()))->format('Y-m-d'));
+        responder($r, $r['ok'] ? 200 : 502);
+
     case 'borrarTodo':
         exigirPost(); exigirSesion();
         borrarTodo();
