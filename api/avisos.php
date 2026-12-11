@@ -154,17 +154,23 @@ function enviarEmail(string $para, array $aviso): bool {
     $cabeceras = "From: =?UTF-8?B?" . base64_encode('Bitácora 90-90-1') . "?= <$remitente>\r\n"
         . "MIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"$limite\"\r\n";
 
+    $GLOBALS['errorSmtp'] = '';
     if (!empty($c['smtp_host']) && !empty($c['smtp_clave'])) {
-        return smtpEnviar($c, $remitente, $para, $asuntoCod, $cabeceras, $cuerpo);
+        $via = 'SMTP';
+        $ok = smtpEnviar($c, $remitente, $para, $asuntoCod, $cabeceras, $cuerpo);
+    } else {
+        $via = 'mail() de PHP (sin buzón configurado)';
+        $ok = @mail($para, $asuntoCod, $cuerpo, $cabeceras, '-f' . $remitente);
     }
-    return @mail($para, $asuntoCod, $cuerpo, $cabeceras, '-f' . $remitente);
+    guardarAjuste('ultimoEmail', ['ok' => $ok, 'via' => $via, 'error' => $GLOBALS['errorSmtp'] ?? '', 'cuando' => date('c')]);
+    return $ok;
 }
 
 function smtpEnviar(array $c, string $de, string $para, string $asunto, string $cabeceras, string $cuerpo): bool {
     $puerto = (int)($c['smtp_puerto'] ?? 465);
     $host = ($puerto === 465 ? 'ssl://' : 'tcp://') . $c['smtp_host'];
     $s = @stream_socket_client("$host:$puerto", $errno, $errstr, 20);
-    if (!$s) { error_log("SMTP: $errstr"); return false; }
+    if (!$s) { $GLOBALS['errorSmtp'] = "No se pudo conectar: $errstr"; error_log("SMTP: $errstr"); return false; }
     stream_set_timeout($s, 20);
     $leer = function () use ($s) { $r = ''; while (($l = fgets($s, 515)) !== false) { $r .= $l; if (isset($l[3]) && $l[3] === ' ') break; } return $r; };
     $cmd = function (string $linea, array $ok) use ($s, $leer) {
@@ -193,6 +199,7 @@ function smtpEnviar(array $c, string $de, string $para, string $asunto, string $
         $cmd('QUIT', [221]);
         return true;
     } catch (Throwable $e) {
+        $GLOBALS['errorSmtp'] = $e->getMessage();
         error_log('SMTP: ' . $e->getMessage());
         return false;
     } finally {

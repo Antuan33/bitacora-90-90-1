@@ -214,6 +214,9 @@ switch ($accion) {
             'vapidPublica' => clavesVapid()['publica'],
             'dispositivos' => count(leerAjuste('suscripciones') ?: []),
             'cronVisto' => leerAjuste('cron_visto'),
+            'ultimoEmail' => leerAjuste('ultimoEmail'),
+            'ultimoAviso' => leerAjuste('ultimoAviso')['creado'] ?? null,
+            'smtp' => !empty(config()['smtp_host']) && !empty(config()['smtp_clave']),
         ]);
 
     case 'suscribir':

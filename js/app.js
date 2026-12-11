@@ -910,6 +910,9 @@ async function abrirRecordatorios() {
     $('rec-cron').textContent = cfg.cronVisto
       ? `Última revisión automática: ${new Date(cfg.cronVisto).toLocaleString('es')}.`
       : '⚠️ Falta activar la revisión automática (cron) en Hostinger; sin ella no salen los avisos programados.';
+    const ue = cfg.ultimoEmail;
+    $('rec-cron').textContent += cfg.smtp ? ' Correo: buzón configurado.' : ' Correo: falta configurar el buzón (los emails pueden ir a spam o no llegar).';
+    if (ue) $('rec-cron').textContent += ` Último email (${new Date(ue.cuando).toLocaleString('es')}): ${ue.ok ? 'enviado ✅' : 'falló ❌'} vía ${ue.via}${ue.error ? ' — ' + ue.error : ''}.`;
     await estadoPush(cfg);
     await pintarHoyRecordatorio();
   }
